@@ -22,12 +22,22 @@
   const conditionFor = code => weatherTypes[Number(code)] || ['Condição variável', 'cloud'];
   const number = (value, digits = 0) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
     ? new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(Number(value)) : '—';
-  let activeRegion = $('region-select')?.value === 'BH' ? 'BH' : 'METRO';
+  const resolveRegion = candidate => {
+    const value = candidate || document.body?.dataset?.region || $('region-select')?.value;
+    return value === 'BH' ? 'BH' : 'METRO';
+  };
+  let activeRegion = resolveRegion();
   let lastLoadedAt = 0;
   let inFlight = null;
   let inFlightRegion = null;
+  let inFlightController = null;
   let requestToken = 0;
   let featuredCityName = null;
+  let renderedRegion = null;
+  const isReportAvailable = () => {
+    const authScreen = $('auth-screen');
+    return document.body.dataset.auth !== 'locked' && (!authScreen || authScreen.hidden);
+  };
   const locationsFor = region => weatherData.locationsFor(region);
   const cacheKeyFor = region => cacheKeys[region] || cacheKeys.METRO;
   function readCache(region) {
@@ -44,6 +54,7 @@
       locations[index]?.name === city.name && Number(locations[index]?.latitude) === city.latitude && Number(locations[index]?.longitude) === city.longitude);
   }
   function render(data, { stale = false, locations = locationsFor(activeRegion), region = activeRegion } = {}) {
+    if (region !== activeRegion) return;
     const readings = Array.isArray(data) ? data : [data];
     if (!validLocations(locations, region) || readings.length !== locations.length) throw new Error('Condições atuais indisponíveis para a regional.');
     const cities = locations.map((place, index) => {
@@ -61,6 +72,7 @@
     const nextFeaturedName = featured?.name || null;
     featuredCityName = nextFeaturedName;
     const kind = maximum > 0 ? (featured.kind === 'storm' ? 'storm' : 'rain') : featured.kind;
+    if (region !== activeRegion) return;
     root.dataset.condition = kind;
     const observations = cities.map(city => {
       const valid = Number.isFinite(city.precipitation);
@@ -70,11 +82,14 @@
         condition:valid ? condition : 'Sem dados atuais', icon:valid ? icon : 'cloud'};
     });
     window.WeatherDaySwitcher?.update(observations, featured.name, stale);
+    renderedRegion = region;
     root.setAttribute('aria-label', 'Clima atual nas cidades da regional ' + region);
     root.removeAttribute('title');
     root.dataset.weatherState = stale ? 'stale' : 'ready'; root.setAttribute('aria-busy', 'false');
   }
   function showError(message, region) {
+    if (region !== activeRegion) return;
+    renderedRegion = null;
     window.WeatherDaySwitcher?.unavailable();
     root.dataset.weatherState = 'error';
     root.dataset.condition = 'cloud';
@@ -85,16 +100,29 @@
   async function load({ force = false } = {}) {
     const region = activeRegion;
     if (inFlight && inFlightRegion === region) return inFlight;
-    if (inFlight && inFlightRegion !== region) { requestToken++; inFlight = null; inFlightRegion = null; }
+    if (inFlight && inFlightRegion !== region) {
+      inFlightController?.abort();
+      inFlightController = null;
+      requestToken++;
+      inFlight = null;
+      inFlightRegion = null;
+    }
     const token = ++requestToken;
     const locations = locationsFor(region);
     const cache = readCache(region);
     const age = cache ? Date.now() - cache.savedAt : Infinity;
-    if (!force && cache && age >= 0 && age < cacheTtl) {
+    if (!force && cache && cache.region === region && validLocations(cache.locations, region) && age >= 0 && age < cacheTtl) {
       try { render(cache.data, { locations: cache.locations, region }); lastLoadedAt = cache.savedAt; return; } catch { /* fetch fresh data */ }
+    }
+    if (renderedRegion !== region) {
+      renderedRegion = null;
+      window.WeatherDaySwitcher?.unavailable('Consultando regional…');
+      root.dataset.weatherState = 'loading';
+      root.setAttribute('aria-label', `Chuva atual estimada na regional ${region}`);
     }
     root.setAttribute('aria-busy', 'true');
     const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 12000);
+    inFlightController = controller;
     inFlightRegion = region;
     const request = fetch(weatherData.requestUrl(region), { method: 'GET', mode: 'cors', credentials: 'omit', signal: controller.signal })
       .then(response => { if (!response.ok) throw new Error(`Serviço meteorológico indisponível (${response.status}).`); return response.json(); })
@@ -105,38 +133,84 @@
       })
       .catch(error => {
         if (token !== requestToken || region !== activeRegion) return;
-        if (cache && Date.now() - cache.savedAt >= 0 && Date.now() - cache.savedAt < staleLimit) {
+        if (cache && cache.region === region && validLocations(cache.locations, region) && Date.now() - cache.savedAt >= 0 && Date.now() - cache.savedAt < staleLimit) {
           try { render(cache.data, { stale: true, locations: cache.locations, region }); lastLoadedAt = Date.now(); return; } catch { /* show service error */ }
         }
         showError(error instanceof TypeError ? 'Verifique a conexão e tente novamente.' : error.message, region);
       })
       .finally(() => {
         clearTimeout(timeout);
-        if (token === requestToken) { root.setAttribute('aria-busy', 'false'); inFlight = null; inFlightRegion = null; }
+        if (token === requestToken) {
+          root.setAttribute('aria-busy', 'false');
+          inFlight = null;
+          inFlightRegion = null;
+          inFlightController = null;
+        }
       });
     inFlight = request;
     return request;
   }
-  $('region-select')?.addEventListener('change', () => {
-    const nextRegion = $('region-select').value === 'BH' ? 'BH' : 'METRO';
-    if (nextRegion === activeRegion) return;
-    activeRegion = nextRegion; featuredCityName = null; lastLoadedAt = 0;
-    window.WeatherDaySwitcher?.unavailable('Consultando regional…');
-    root.dataset.weatherState = 'loading'; root.setAttribute('aria-label', `Chuva atual estimada na regional ${activeRegion}`);
-    load({ force: true });
+  function setRegion(region, opts = {}) {
+    const nextRegion = resolveRegion(region);
+    const force = Boolean(opts?.force);
+    const changed = nextRegion !== activeRegion;
+    if (changed) {
+      inFlightController?.abort();
+      inFlightController = null;
+      requestToken++;
+      inFlight = null;
+      inFlightRegion = null;
+      featuredCityName = null;
+      lastLoadedAt = 0;
+      activeRegion = nextRegion;
+      window.WeatherDaySwitcher?.reset?.();
+      root.setAttribute('aria-label', `Chuva atual estimada na regional ${activeRegion}`);
+    }
+    if (!isReportAvailable()) return;
+    if (root.dataset.weatherStarted !== 'true') {
+      root.dataset.weatherStarted = 'true';
+      load({ force });
+      return;
+    }
+    if (changed || force || (renderedRegion !== activeRegion && inFlightRegion !== activeRegion)) {
+      load({ force });
+    }
+  }
+  window.RegionalWeather = { setRegion };
+  window.addEventListener('tempest:region-change', event => {
+    setRegion(event?.detail?.region);
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastLoadedAt >= refreshEvery) load(); });
-  setInterval(() => { if (!document.hidden && root.dataset.weatherStarted === 'true') load({ force: true }); }, refreshEvery);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || root.dataset.weatherStarted !== 'true') return;
+    const resolved = resolveRegion();
+    if (resolved !== activeRegion) { setRegion(resolved); return; }
+    if (Date.now() - lastLoadedAt >= refreshEvery) load();
+  });
+  setInterval(() => {
+    if (document.hidden || root.dataset.weatherStarted !== 'true') return;
+    const resolved = resolveRegion();
+    if (resolved !== activeRegion) { setRegion(resolved, { force: true }); return; }
+    load({ force: true });
+  }, refreshEvery);
   function startWhenReportIsAvailable() {
     const authScreen = $('auth-screen');
     const start = () => {
-      if (document.body.dataset.auth === 'locked' || (authScreen && !authScreen.hidden)) return false;
-      if (root.dataset.weatherStarted === 'true') return true;
-      root.dataset.weatherStarted = 'true'; load(); return true;
+      if (!isReportAvailable()) return false;
+      const resolved = resolveRegion();
+      if (root.dataset.weatherStarted === 'true') {
+        if (resolved !== activeRegion || (renderedRegion !== activeRegion && inFlightRegion !== activeRegion)) {
+          setRegion(resolved);
+        }
+        return true;
+      }
+      activeRegion = resolved;
+      root.dataset.weatherStarted = 'true';
+      load();
+      return true;
     };
     start(); const observer = new MutationObserver(start);
     if (authScreen) observer.observe(authScreen, { attributes: true, attributeFilter: ['hidden'] });
-    observer.observe(document.body, { attributes: true, attributeFilter: ['data-auth'] });
+    observer.observe(document.body, { attributes: true, attributeFilter: ['data-auth', 'data-region'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startWhenReportIsAvailable, { once: true });
   else startWhenReportIsAvailable();

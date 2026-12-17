@@ -146,7 +146,15 @@
   });
 
   window.WeatherDaySwitcher = {
-    update(nextCities, featured, stale) {
+    reset() {
+      selected = '';
+      manual = false;
+    },
+    update(nextCities, featured, stale, options) {
+      if (options?.reset) {
+        selected = '';
+        manual = false;
+      }
       const hadFocus = bar.contains(document.activeElement);
       cities = nextCities;
       const tabs = cities.map((city, i) => {
@@ -167,7 +175,11 @@
       });
       bar.replaceChildren(...tabs);
       status.textContent = stale ? 'Dados atrasados' : 'Chuva · 15 min';
-      const i = cities.findIndex(city => city.name === (manual ? selected : featured));
+      let i = manual ? cities.findIndex(city => city.name === selected) : -1;
+      if (i < 0) {
+        manual = false;
+        i = cities.findIndex(city => city.name === featured);
+      }
       select(Math.max(0,i),hadFocus);
     },
     unavailable(message='Sem dados atuais') {

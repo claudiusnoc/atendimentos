@@ -9,6 +9,13 @@ let activeRegion = (() => {
   try { return localStorage.getItem(regionStorageKey) === "BH" ? "BH" : "METRO"; }
   catch { return "METRO"; }
 })();
+document.body.dataset.region = activeRegion;
+function notifyActiveRegion(region = activeRegion) {
+  const normalized = region === "BH" ? "BH" : "METRO";
+  document.body.dataset.region = normalized;
+  window.dispatchEvent(new CustomEvent("tempest:region-change", { detail: { region: normalized } }));
+  window.RegionalWeather?.setRegion?.(normalized);
+}
 const authRecoveryRequested = !isClaroMode && new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
 const cloudConfig = window.ATENDIMENTOS_SUPABASE;
 const cloudOptions = window.ATENDIMENTOS_OPTIONS;
@@ -764,13 +771,15 @@ function readUserRegion(userId) {
   } catch { return null; }
 }
 function applyActiveRegion(region) {
-  if (activeRegion !== region) { removedRowsUndo.length = 0; removedRowsRedo.length = 0; }
-  activeRegion = region === "BH" ? "BH" : "METRO";
+  const nextRegion = region === "BH" ? "BH" : "METRO";
+  if (activeRegion !== nextRegion) { removedRowsUndo.length = 0; removedRowsRedo.length = 0; }
+  activeRegion = nextRegion;
   regionPicker.value = activeRegion;
   cellOptions.sync(regionPicker);
   renderSupervisorProfile(activeRegion);
   document.querySelector("#brand-region").textContent = activeRegion;
   document.querySelector("#region-trigger").setAttribute("aria-label", `Regional atual ${activeRegion}. Selecionar regional`);
+  notifyActiveRegion(activeRegion);
 }
 function workspaceViewKey() { return `atendimentos.view.v1.${cloudUser?.id || "local"}`; }
 function readWorkspaceView() {
@@ -824,6 +833,7 @@ async function enterAuthenticatedUser(user) {
 renderSupervisorProfile(activeRegion);
 regionPicker.value = activeRegion;
 cellOptions.sync(regionPicker);
+notifyActiveRegion(activeRegion);
 supervisorPicker.addEventListener("change", () => {
   const displayName = supervisorPicker.selectedOptions[0]?.dataset.displayName || supervisorPicker.selectedOptions[0]?.textContent || "";
   setDisplayedSupervisorName(displayName);
@@ -837,10 +847,14 @@ window.addEventListener("storage", (event) => {
 });
 regionPicker.addEventListener("change", async () => {
   const nextRegion = regionPicker.value === "BH" ? "BH" : "METRO";
-  if (nextRegion === activeRegion) return;
+  if (nextRegion === activeRegion) {
+    notifyActiveRegion(activeRegion);
+    return;
+  }
   if (!isClaroMode && (pendingChanges.size || cloudSaveRunning || cloudSaveTimer)) {
     regionPicker.value = activeRegion;
     cellOptions.sync(regionPicker);
+    notifyActiveRegion(activeRegion);
     setSyncStatus("Aguarde as alterações desta regional serem salvas antes de trocar.", "pending");
     return;
   }
@@ -851,6 +865,7 @@ regionPicker.addEventListener("change", async () => {
     } catch {
       regionPicker.value = activeRegion;
       cellOptions.sync(regionPicker);
+      notifyActiveRegion(activeRegion);
       setSyncStatus("Não foi possível salvar a regional desta conta neste navegador.", "error");
       return;
     }
@@ -861,6 +876,7 @@ regionPicker.addEventListener("change", async () => {
   renderSupervisorProfile(activeRegion);
   document.querySelector("#brand-region").textContent = activeRegion;
   document.querySelector("#region-trigger").setAttribute("aria-label", `Regional atual ${activeRegion}. Selecionar regional`);
+  notifyActiveRegion(activeRegion);
   window.reportDashboard?.clear();
   cellOptions.close();
   body.replaceChildren();
