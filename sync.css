@@ -7,8 +7,21 @@
 .sync-action[hidden] { display: none; }
 #conflict-dialog { max-width: min(620px, calc(100vw - 32px)); border: 1px solid #d5dde5; border-radius: 12px; padding: 24px; color: #25364b; }
 #conflict-dialog::backdrop { background: #17243366; }
+#region-setup-dialog { width: min(420px, calc(100vw - 32px)); border: 1px solid #d5dde5; border-radius: 12px; padding: 24px; color: #25364b; }
+#region-setup-dialog::backdrop { background: #17243388; }
+#region-setup-dialog h2 { margin: 0 0 8px; font-size: 20px; }
+#region-setup-dialog > p { color: #5c6c7f; line-height: 1.5; }
+.region-setup-options { display: grid; gap: 8px; margin: 18px 0; padding: 0; border: 0; }
+.region-setup-options label { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #d5dde5; border-radius: 8px; cursor: pointer; }
+.region-setup-options label:has(input:checked) { border-color: #3973ba; background: #f0f6fc; }
+.region-setup-options input { width: 17px; height: 17px; accent-color: #245f9e; }
+.region-setup-options label span { display: grid; gap: 2px; }
+.region-setup-options small { color: #68798c; }
+#region-setup-message { min-height: 1.3em; color: #a12c39; font-size: 13px; }
+#region-setup-dialog .conflict-actions { justify-content: flex-end; }
+#confirm-account-region { border-color: #245f9e; background: #245f9e; color: #fff; }
 #conflict-dialog li { margin: 12px 0; overflow-wrap: anywhere; }
 .conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .conflict-actions button { padding: 10px; border: 1px solid #c7d3df; border-radius: 6px; background: #f4f7fa; color: #25364b; cursor: pointer; }
 .conflict-actions button:disabled { opacity: .5; cursor: not-allowed; }
-@media print { .toolbar, #conflict-dialog { display: none !important; } }
+@media print { .toolbar, #conflict-dialog, #region-setup-dialog { display: none !important; } }

@@ -1,0 +1,13 @@
+.env
+.env.*
+.mcp.json
+.vercel/
+dist/
+node_modules/
+work/
+tests/
+supabase/
+dev-data.json
+dev-server.mjs
+server.py
+README.md

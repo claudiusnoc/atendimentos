@@ -1,0 +1,454 @@
+/* @motion
+[Tabs sliding] day pill
+--tabs-dur: Duration
+--tabs-ease: Easing
+[Weather icon swap] large icon
+--icon-swap-dur: Duration
+--icon-swap-ease: Easing
+--icon-swap-start-scale: Scale
+more --icon-swap-blur: Blur
+[Temperature pop-in] temperature, high, low
+--digit-dur: Duration
+--digit-ease: Easing
+--digit-distance: Distance
+more --digit-stagger: Stagger
+more --digit-blur: Blur
+more --digit-dir-x: Direction X
+more --digit-dir-y: Direction Y
+more [Sky backdrop] gradients, drifting light, rain, lightning
+--wx-sky-fade: Cross-fade duration
+--wx-sky-ease: Cross-fade easing
+--wx-drift-dur: Drift duration
+more --wx-drift-distance: Drift distance
+more --wx-rain-dur: Rain fall duration
+more --wx-flash-dur: Lightning cycle
+more [Condition swap] condition label
+--text-swap-dur: Duration
+--text-swap-ease: Easing
+--text-swap-translate-y: Distance
+more --text-swap-blur: Blur
+more [Day morph] day name
+--text-morph-dur: Duration
+--text-morph-resize-dur: Resize duration
+--text-morph-ease: Easing
+more --text-morph-blur: Blur
+more [Icon idle] sun spin, cloud float, drops
+--wx-spin-dur: Sun spin
+--wx-float-dur: Float duration
+--wx-float-distance: Float distance
+more --wx-drop-dur: Drop duration
+more [Tab press] day tabs
+--press-scale: Scale
+--press-dur: Duration
+--ease-smooth-out: Easing
+*/
+
+.wx {
+  --tabs-dur: 250ms;
+  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tabs-text-muted: rgba(255, 255, 255, 0.78);
+  --tabs-text-active: #ffffff;
+  --tabs-bar-bg: rgba(0, 0, 0, 0.16);
+  --tabs-pill-bg: rgba(255, 255, 255, 0.2);
+
+  --icon-swap-dur: 250ms;
+  --icon-swap-blur: 2px;
+  --icon-swap-start-scale: 0.25;
+  --icon-swap-ease: ease-in-out;
+
+  --digit-dur: 500ms;
+  --digit-distance: 8px;
+  --digit-stagger: 70ms;
+  --digit-blur: 2px;
+  --digit-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --digit-dir-x: 0;
+  --digit-dir-y: 1;
+
+  --text-swap-dur: 150ms;
+  --text-swap-translate-y: 4px;
+  --text-swap-blur: 2px;
+  --text-swap-ease: ease-in-out;
+
+  --text-morph-dur: 180ms;
+  --text-morph-resize-dur: 240ms;
+  --text-morph-blur: 2px;
+  --text-morph-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --wx-sky-fade: 700ms;
+  --wx-sky-ease: ease-in-out;
+  --wx-drift-dur: 16s;
+  --wx-drift-distance: 18px;
+  --wx-rain-dur: 800ms;
+  --wx-flash-dur: 7s;
+
+  --wx-spin-dur: 30s;
+  --wx-float-dur: 4s;
+  --wx-float-distance: 3px;
+  --wx-drop-dur: 1100ms;
+
+  --press-scale: 0.99;
+  --press-dur: 150ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --wx-muted: rgba(255, 255, 255, 0.8);
+  --wx-sun: #ffd75e;
+}
+
+.wx {
+  position: relative;
+  width: 300px;
+  max-width: 100%;
+  border-radius: 27px;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 8px 32px -4px rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.06);
+}
+html[data-theme="dark"] .wx {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 32px -4px rgba(0, 0, 0, 0.5);
+}
+:where(.wx) button { font: inherit; padding: 0; border: 0; background: none; color: inherit; }
+
+/* Sky backdrop */
+.wx-bg { position: absolute; inset: 0; z-index: -1; }
+.wx-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--wx-sky-fade) var(--wx-sky-ease);
+}
+.wx-bg[data-wx="clear"] .wx-sky[data-key="clear"],
+.wx-bg[data-wx="cloudy"] .wx-sky[data-key="cloudy"],
+.wx-bg[data-wx="rain"] .wx-sky[data-key="rain"],
+.wx-bg[data-wx="storm"] .wx-sky[data-key="storm"] { opacity: 1; }
+
+.wx-sky[data-key="clear"] { background: linear-gradient(180deg, #1f6fd1 0%, #2f7fdb 55%, #3b8ae0 100%); }
+.wx-sky[data-key="cloudy"] { background: linear-gradient(180deg, #4e6a85 0%, #7a91a8 100%); }
+.wx-sky[data-key="rain"] { background: linear-gradient(180deg, #3f5266 0%, #5f7388 100%); }
+.wx-sky[data-key="storm"] { background: linear-gradient(180deg, #323b47 0%, #56616e 100%); }
+
+.wx-blob {
+  position: absolute;
+  border-radius: 50%;
+  animation: wx-drift var(--wx-drift-dur) ease-in-out infinite alternate;
+}
+.wx-blob--glow {
+  width: 240px; height: 240px; right: -110px; bottom: -110px;
+  background: radial-gradient(circle, rgba(255, 200, 120, 0.34), rgba(255, 200, 120, 0) 65%);
+}
+.wx-blob--cool {
+  width: 280px; height: 280px; left: -130px; top: 70px;
+  background: radial-gradient(circle, rgba(110, 190, 255, 0.32), rgba(110, 190, 255, 0) 68%);
+  animation-duration: calc(var(--wx-drift-dur) * 1.3);
+  animation-direction: alternate-reverse;
+}
+.wx-blob--cloud1 {
+  width: 300px; height: 170px; left: -90px; top: 110px;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 68%);
+}
+.wx-blob--cloud2 {
+  width: 240px; height: 150px; right: -90px; bottom: 30px;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 68%);
+  animation-duration: calc(var(--wx-drift-dur) * 1.25);
+  animation-direction: alternate-reverse;
+}
+.wx-blob--mist {
+  width: 320px; height: 200px; left: -60px; bottom: -40px;
+  background: radial-gradient(ellipse, rgba(170, 200, 230, 0.22), rgba(170, 200, 230, 0) 68%);
+}
+.wx-blob--storm {
+  width: 300px; height: 200px; right: -100px; top: 40px;
+  background: radial-gradient(ellipse, rgba(140, 160, 190, 0.2), rgba(140, 160, 190, 0) 68%);
+}
+@keyframes wx-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(var(--wx-drift-distance), calc(var(--wx-drift-distance) * -0.6)) scale(1.08); }
+}
+
+.wx-rain { position: absolute; inset: 0; }
+.wx-rain > span {
+  position: absolute;
+  top: -24px;
+  left: var(--x);
+  width: 1.5px;
+  height: var(--len, 16px);
+  border-radius: 1px;
+  background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.42));
+  animation: wx-fall var(--wx-rain-dur) linear infinite;
+  animation-delay: calc(var(--wx-rain-dur) * var(--d) * -1);
+}
+@keyframes wx-fall {
+  from { transform: translate(0, 0) rotate(8deg); }
+  to { transform: translate(-18px, 125px) rotate(8deg); }
+}
+.wx-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at 70% 0%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 70%);
+  animation: wx-flash var(--wx-flash-dur) ease-out infinite;
+}
+@keyframes wx-flash {
+  0%, 86%, 100% { opacity: 0; }
+  88% { opacity: 0.4; }
+  89% { opacity: 0.08; }
+  91% { opacity: 0.3; }
+}
+
+/* Content */
+.wx-body { padding: 24px 24px 0; }
+.wx-place {
+  font-size: 16px; line-height: 22px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wx-day { font-size: 12px; line-height: 16px; color: var(--wx-muted); }
+.wx-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+.wx-temp {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  font-size: 60px;
+  line-height: 70px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.wx-cond { font-size: 13px; line-height: 20px; margin-top: 4px; }
+.wx-hl {
+  font-size: 12px; line-height: 16px; color: var(--wx-muted);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* Large icon: icon swap */
+.t-icon-swap { position: relative; display: inline-grid; }
+.wx-big { flex: none; width: 64px; height: 64px; display: grid; place-items: center; }
+.t-icon-swap .t-icon {
+  grid-area: 1 / 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale));
+  transition:
+    opacity   var(--icon-swap-dur) var(--icon-swap-ease),
+    filter    var(--icon-swap-dur) var(--icon-swap-ease),
+    transform var(--icon-swap-dur) var(--icon-swap-ease);
+}
+.t-icon-swap[data-state="sun"] .t-icon[data-key="sun"],
+.t-icon-swap[data-state="cloud"] .t-icon[data-key="cloud"],
+.t-icon-swap[data-state="rain"] .t-icon[data-key="rain"],
+.t-icon-swap[data-state="bolt"] .t-icon[data-key="bolt"] {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+.wx-big .t-icon[data-key="sun"], .wx-big .t-icon[data-key="bolt"] { color: var(--wx-sun); }
+.wx-big .t-icon[data-key="cloud"], .wx-big .t-icon[data-key="rain"] { color: #fff; }
+.wx-big .hi, .wx-big .hi path, .wx-big .hi circle { stroke-width: 2.1; }
+.wx-idle { display: grid; place-items: center; }
+.wx-idle--spin { animation: wx-spin var(--wx-spin-dur) linear infinite; }
+.wx-idle--float { animation: wx-float var(--wx-float-dur) ease-in-out infinite alternate; }
+.wx-idle--flicker { animation: wx-flicker calc(var(--wx-float-dur) * 1.5) ease-in-out infinite; }
+@keyframes wx-spin { to { transform: rotate(360deg); } }
+@keyframes wx-float {
+  from { transform: translateY(calc(var(--wx-float-distance) * -1)); }
+  to { transform: translateY(var(--wx-float-distance)); }
+}
+@keyframes wx-flicker {
+  0%, 70%, 100% { opacity: 1; transform: scale(1); }
+  74% { opacity: 0.55; transform: scale(0.97); }
+  78% { opacity: 1; transform: scale(1.02); }
+}
+.wx-drops {
+  position: absolute;
+  left: 50%;
+  top: 46px;
+  width: 24px;
+  margin-left: -12px;
+  display: flex;
+  justify-content: space-between;
+}
+.wx-drops > span {
+  width: 2.5px;
+  height: 7px;
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0;
+  animation: wx-drop var(--wx-drop-dur) ease-in infinite;
+}
+.wx-drops > span:nth-child(2) { animation-delay: calc(var(--wx-drop-dur) * 0.35); }
+.wx-drops > span:nth-child(3) { animation-delay: calc(var(--wx-drop-dur) * 0.7); }
+@keyframes wx-drop {
+  0% { transform: translateY(-2px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(10px); opacity: 0; }
+}
+
+/* Number pop-in */
+@keyframes t-digit-pop-in {
+  0% {
+    transform: translate(
+      calc(var(--digit-distance) * var(--digit-dir-x)),
+      calc(var(--digit-distance) * var(--digit-dir-y))
+    );
+    opacity: 0;
+    filter: blur(var(--digit-blur));
+  }
+  100% { transform: translate(0, 0); opacity: 1; filter: blur(0); }
+}
+.t-digit-group { display: inline-flex; align-items: baseline; }
+.t-digit { display: inline-block; }
+.t-digit-group.is-animating .t-digit { animation: t-digit-pop-in var(--digit-dur) var(--digit-ease) both; }
+.t-digit-group.is-animating .t-digit[data-stagger="1"] { animation-delay: var(--digit-stagger); }
+.t-digit-group.is-animating .t-digit[data-stagger="2"] { animation-delay: calc(var(--digit-stagger) * 2); }
+.t-digit-group.is-animating .t-digit[data-same] { animation: none; }
+
+/* Text states swap */
+.t-text-swap {
+  display: inline-block;
+  transform: translateY(0);
+  filter: blur(0);
+  opacity: 1;
+  transition:
+    transform var(--text-swap-dur) var(--text-swap-ease),
+    filter    var(--text-swap-dur) var(--text-swap-ease),
+    opacity   var(--text-swap-dur) var(--text-swap-ease);
+}
+.t-text-swap.is-exit {
+  transform: translateY(calc(var(--text-swap-translate-y) * -1));
+  filter: blur(var(--text-swap-blur));
+  opacity: 0;
+}
+.t-text-swap.is-enter-start {
+  transform: translateY(var(--text-swap-translate-y));
+  filter: blur(var(--text-swap-blur));
+  opacity: 0;
+  transition: none;
+}
+
+/* Text morph */
+.t-morph { white-space: nowrap; }
+.t-morph-swap {
+  display: inline-grid;
+  vertical-align: bottom;
+  justify-items: start;
+  transition: width var(--text-morph-resize-dur) var(--text-morph-ease);
+}
+.t-morph-swap > span {
+  grid-area: 1 / 1;
+  white-space: pre;
+  transition:
+    opacity var(--text-morph-dur) var(--text-morph-ease),
+    filter  var(--text-morph-dur) var(--text-morph-ease);
+}
+.t-morph-new { opacity: 0; filter: blur(var(--text-morph-blur)); }
+.t-morph-swap.is-morphing .t-morph-old { opacity: 0; filter: blur(var(--text-morph-blur)); }
+.t-morph-swap.is-morphing .t-morph-new { opacity: 1; filter: blur(0); }
+
+/* Tabs sliding */
+.t-tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  margin: 16px 12px 12px;
+  border-radius: 15px;
+  background: var(--tabs-bar-bg);
+}
+.t-tab {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--tabs-text-muted);
+  cursor: pointer;
+  border-radius: 12px;
+  z-index: 1;
+  transition:
+    color var(--tabs-dur) var(--tabs-ease),
+    transform var(--press-dur) var(--ease-smooth-out);
+}
+.t-tab:is(:active,.is-pressed) {
+  transform: scale(var(--press-scale));
+  transition: color var(--tabs-dur) var(--tabs-ease), transform 0ms;
+}
+.t-tab[aria-selected="true"] { color: var(--tabs-text-active); }
+@media (hover: hover) and (pointer: fine) { .t-tab:not([aria-selected="true"]):hover { color: var(--tabs-text-active); } }
+.t-tab:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.t-tabs-pill {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 48px;
+  width: 0;
+  background: var(--tabs-pill-bg);
+  border-radius: 12px;
+  transform: translateX(0);
+  transition:
+    transform var(--tabs-dur) var(--tabs-ease),
+    width     var(--tabs-dur) var(--tabs-ease);
+  will-change: transform, width;
+  z-index: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-blob, .wx-rain > span, .wx-flash, .wx-idle, .wx-drops > span { animation: none !important; }
+  .wx-rain, .wx-flash { display: none; }
+  .wx-drops > span { opacity: 1; }
+  .t-icon-swap .t-icon { transition: opacity var(--icon-swap-dur) linear !important; filter: none !important; transform: none !important; }
+  .t-digit-group .t-digit { animation: none !important; }
+  .t-text-swap { transition: none !important; }
+  .t-morph-swap, .t-morph-swap > span { transition: none !important; }
+  .t-tabs-pill, .t-tab { transition: none !important; }
+  .t-tab:is(:active,.is-pressed) { transform: none; }
+}
+
+/* Icons: Heroicons (outline), Copyright (c) Tailwind Labs, Inc. MIT License: https://github.com/tailwindlabs/heroicons/blob/master/LICENSE */
+
+/* Touch: controls press in full on a tap, never select their label, and hover only applies with a mouse. */
+:where(button,[role="button"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[role="switch"],summary,.t-pressable){-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* end touch */
+
+
+/* Compact geometry; the sky, icons and transitions use the original weather palette. */
+#weather-widget { display:block; padding:0; overflow:hidden; }
+#weather-widget .wx { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr); grid-template-rows:1fr auto; width:100%; height:100%; border-radius:inherit; box-shadow:none; color:#fff; }
+
+#weather-widget .wx-body { min-width:0; padding:7px 6px 0 10px; }
+#weather-widget .wx-place { font-size:11px; line-height:14px; font-weight:650; }
+#weather-widget .wx-hero { margin:1px 0; gap:2px; }
+#weather-widget .wx-temp { font-size:26px; line-height:30px; font-weight:700; }
+#weather-widget .wx-big { width:32px;height:32px; }
+#weather-widget .wx-big svg {width:29px;height:29px;}
+#weather-widget .wx-drops {top:23px;scale:.55;}
+#weather-widget .wx-cond {font-size:10px;line-height:12px;margin:0;}
+#weather-widget .wx-tabs { grid-area:1 / 2 / 3; display:grid; grid-auto-rows:minmax(0,1fr); overflow:clip; margin:5px 3px; padding:0 2px 0 4px; border-radius:8px; background:var(--tabs-bar-bg); color:white; }
+#weather-widget [role=tab] { display:flex; justify-content:space-between; align-items:center; gap:3px; width:100%; min-height:16px; padding:1px 3px; border-radius:3px; cursor:pointer; font:inherit; font-size:10px; line-height:13px; text-align:left; color:inherit; }
+#weather-widget [role=tab] strong {white-space:nowrap;font-size:9px;}
+#weather-widget [role=tab][aria-selected=true] {background:var(--tabs-pill-bg);}
+#weather-widget [role=tab]:focus-visible {outline:1px solid currentColor;outline-offset:-1px;}
+#weather-widget .wx-source {padding:0 3px 4px 10px; font-size:8px; line-height:9px;}
+#weather-widget .wx-source a {color:inherit;}
+@media(max-width:767px),print {html .app-shell .report-overview #weather-widget {display:none!important;}}
+
+#weather-widget .wx-blob--glow { right:-65px; bottom:-90px; }
+#weather-widget .wx-blob--cloud1 { top:12px; }

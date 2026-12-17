@@ -1,6 +1,6 @@
 /* Small, testable optimistic-concurrency adapter. Never upsert an old report. */
 (function (root) {
-  const columns = ['site', 'priority', 'quantity', 'technician', 'base', 'failure', 'status', 'notes', 'voltage', 'ordem'];
+  const columns = ['region', 'site', 'priority', 'quantity', 'technician', 'base', 'failure', 'status', 'notes', 'ordem'];
   const select = 'id,' + columns.join(',') + ',updated_at';
   const equal = (a, b) => (a ?? '') === (b ?? '');
   class Conflict extends Error {
@@ -10,9 +10,7 @@
     }
   }
   function payload(record, order) {
-    const voltage = String(record.voltage || '').trim().replace(/\s*v$/i, '').replace(',', '.');
-    if (voltage && (!/^\d+(?:\.\d+)?$/.test(voltage) || Number(voltage) >= 100000)) throw new Error('Confira a tensão digitada.');
-    return Object.fromEntries(columns.map(key => [key, key === 'ordem' ? order : key === 'voltage' ? (voltage ? Number(voltage) : null) : String(record[key] || '').trim()]));
+    return Object.fromEntries(columns.map(key => [key, key === 'ordem' ? order : String(record[key] || '').trim()]));
   }
   function plan(base, remote, patch) {
     if (!remote) throw new Conflict(base.id, ['linha removida'], null);

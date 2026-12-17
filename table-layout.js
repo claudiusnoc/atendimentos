@@ -4,7 +4,7 @@
   const wrapper = table.closest(".table-wrap");
   const storageKey = "atendimentos.column-widths.v2";
   const columns = [
-    { key: "site", label: "estação", width: 124, min: 104, icon: '<circle cx="12" cy="6" r="1.5"/><path d="m12 8-5 13m5-13 5 13M9 16h6M5 3a7 7 0 0 0 0 8M19 3a7 7 0 0 1 0 8"/>' },
+    { key: "site", label: "estação", width: 150, min: 128, icon: '<circle cx="12" cy="6" r="1.5"/><path d="m12 8-5 13m5-13 5 13M9 16h6M5 3a7 7 0 0 0 0 8M19 3a7 7 0 0 1 0 8"/>' },
     { key: "priority", label: "prioridade", width: 128, min: 112, icon: '<path d="m6 11 6-6 6 6M6 18l6-6 6 6"/>' },
     { key: "quantity", label: "estações que carrega", width: 164, min: 128, icon: '<rect x="9" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M12 9v3M6 15v-3h12v3"/>' },
     { key: "technician", label: "técnico", width: 144, min: 112, icon: '<path d="M5 10a7 7 0 0 1 14 0M12 3v4M3 10h18M8 12a4 4 0 0 0 8 0M5 21v-2c0-2 3-3 7-3s7 1 7 3v2"/>' },
@@ -12,10 +12,9 @@
     { key: "failure", label: "falha", width: 218, min: 140, icon: '<path d="m10.3 4-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0ZM12 9v5m0 3v.1"/>' },
     { key: "status", label: "status", width: 164, min: 144, icon: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>' },
     { key: "notes", label: "observação", width: 180, min: 144, icon: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' },
-    { key: "voltage", label: "tensão", width: 92, min: 84, icon: '<path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/>' },
   ];
-  const compactWidths = [96, 100, 148, 132, 84, 110, 128, 240, 80];
-  const compactMinimums = [84, 90, 112, 104, 74, 100, 116, 180, 72];
+  const compactWidths = [128, 100, 148, 132, 84, 110, 128, 240];
+  const compactMinimums = [112, 90, 112, 104, 74, 100, 116, 180];
   columns.forEach((column, index) => { column.width = compactWidths[index]; column.min = compactMinimums[index]; });
   let saved = {};
   try {
@@ -25,12 +24,14 @@
   const clamp = (value, column) => Math.round(Math.max(column.min, Math.min(720, value)));
   const widths = columns.map((column) => Number.isFinite(saved[column.key]) ? clamp(saved[column.key], column) : column.width);
   const group = document.createElement("colgroup");
-  const colElements = [...columns, { key: "actions" }].map(({ key }) => {
+  const toolsCol = document.createElement("col");
+  toolsCol.dataset.column = "row-tools";
+  const colElements = [toolsCol, ...columns.map(({ key }) => {
     const col = document.createElement("col");
     col.dataset.column = key;
-    group.append(col);
     return col;
-  });
+  })];
+  colElements.forEach(col => group.append(col));
   table.insertBefore(group, table.tHead);
   const handles = [];
   let drag = null;
@@ -39,14 +40,14 @@
     // Keep the table edge flush with its viewport. Observations absorb spare width,
     // including when a saved column preference would otherwise leave a blank gutter.
     const rendered = [...widths];
-    rendered[7] += Math.max(0, wrapper.clientWidth - 28 - widths.reduce((sum, width) => sum + width, 0));
+    rendered[7] += Math.max(0, wrapper.clientWidth - 44 - widths.reduce((sum, width) => sum + width, 0));
+    colElements[0].style.width = "44px";
     rendered.forEach((width, index) => {
-      colElements[index].style.width = `${width}px`;
+      colElements[index + 1].style.width = `${width}px`;
       handles[index]?.setAttribute("aria-valuenow", String(width));
       handles[index]?.setAttribute("aria-valuetext", `${width} pixels`);
     });
-    colElements[9].style.width = "28px";
-    table.style.width = `${rendered.reduce((sum, width) => sum + width, 28)}px`;
+    table.style.width = `${rendered.reduce((sum, width) => sum + width, 44)}px`;
   }
   function persist() {
     try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch { /* Resizing still works when storage is unavailable. */ }
@@ -57,7 +58,7 @@
     renderWidths();
   }
   columns.forEach((column, index) => {
-    const header = table.tHead.rows[0].cells[index];
+    const header = table.tHead.rows[0].cells[index + 1];
     const target = header.querySelector(".sort-button") || header;
     const label = document.createElement("span");
     label.className = "column-label";

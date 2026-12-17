@@ -15,7 +15,9 @@
   let active = null;
   let items = [];
   let index = -1;
-  let openFrame = 0;
+  let closeTimer = 0;
+  let typeaheadBuffer = "";
+  let typeaheadTimer = 0;
   const configs = new WeakMap();
   const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
   const toItem = value => typeof value === "string" ? { value, label: value } : value;
@@ -32,35 +34,49 @@
     config.input.dataset.open = String(active?.input === config.input);
   }
 
-  function close() {
-    cancelAnimationFrame(openFrame);
+  function close({ resetTypeahead = true, animate = true } = {}) {
+    clearTimeout(closeTimer);
+    if (resetTypeahead) {
+      window.clearTimeout(typeaheadTimer);
+      typeaheadBuffer = "";
+    }
     const previous = active;
     active = null;
     if (previous) {
       previous.input.setAttribute("aria-expanded", "false");
       previous.input.removeAttribute("aria-activedescendant");
+      previous.input.dataset.open = 'false';
       if (previous.select) updateTrigger(previous);
     }
     index = -1;
-    panel.hidden = true;
+    window.AppDropdowns.close(list);
+    panel.dataset.closing = 'true';
+    if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) closeTimer = setTimeout(() => { panel.hidden = true; }, 160);
+    else panel.hidden = true;
     panel.classList.remove("is-opening");
   }
 
   function highlight(next) {
     index = next;
-    [...list.querySelectorAll('[role="option"]')].forEach((option, position) => {
+    [...list.querySelectorAll('[role="option"],[role="menuitem"]')].forEach((option, position) => {
       option.classList.toggle("is-active", position === index);
     });
-    const option = list.children[index];
-    if (option?.getAttribute("role") === "option") {
-      active.input.setAttribute("aria-activedescendant", option.id);
+    const option = list.querySelectorAll('[role="option"],[role="menuitem"]')[index];
+    if (option) {
+      if (active.actions) option.focus({ preventScroll: true });
+      else active.input.setAttribute("aria-activedescendant", option.id);
       option.scrollIntoView({ block: "nearest" });
     } else active.input.removeAttribute("aria-activedescendant");
   }
 
-  function choose(option) {
-    if (!active || !option) return;
-    const config = active;
+  function choose(option, config = active) {
+    if (!config || !option) return;
+    if (config.actions) {
+      close();
+      config.input.focus({ preventScroll: true });
+      option.action?.click();
+      return;
+    }
     if (config.select) {
       config.select.value = option.value;
       config.select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -71,35 +87,41 @@
       config.onSelect?.(option.value);
     }
     close();
-    config.input.focus({ preventScroll: true });
+    if (config.blurOnCommit) config.input.blur();
+    else config.input.focus({ preventScroll: true });
   }
 
   function position(config) {
+    const preview = config.input.closest('td')?.querySelector('.mobile-field-value');
+    const typography = getComputedStyle(preview && getComputedStyle(preview).display !== 'none' ? preview : config.input);
+    panel.style.setProperty('--dropdown-font-size', typography.fontSize);
+    panel.style.setProperty('--dropdown-font-family', typography.fontFamily);
+    panel.style.setProperty('--dropdown-font-weight', typography.fontWeight);
     const rect = config.input.getBoundingClientRect();
     const viewportWidth = document.documentElement.clientWidth;
-    const maxWidth = Math.max(156, Math.min(320, viewportWidth - 24));
+    const maxWidth = Math.max(156, Math.min(280, viewportWidth - 24));
     const below = Math.max(64, window.innerHeight - rect.bottom - 16);
     const above = Math.max(64, rect.top - 16);
     const upward = below < 180 && above > below;
     const available = upward ? above : below;
     panel.style.width = "max-content";
-    panel.style.minWidth = `${Math.min(rect.width, maxWidth)}px`;
+    panel.style.minWidth = `${Math.min(Math.max(rect.width, 160), maxWidth)}px`;
     panel.style.maxWidth = `${maxWidth}px`;
     panel.style.left = `${Math.max(12, Math.min(rect.left, viewportWidth - maxWidth - 12))}px`;
-    list.style.maxHeight = `${Math.max(56, Math.min(208, available - 14))}px`;
+    list.style.maxHeight = `${Math.max(56, Math.min(248, available - 14))}px`;
+    list.style.setProperty('--dropdown-max-height', list.style.maxHeight);
     panel.hidden = false;
+    delete panel.dataset.closing;
     panel.dataset.placement = upward ? "above" : "below";
-    panel.classList.remove("is-opening");
     const panelWidth = panel.offsetWidth;
     panel.style.width = `${panelWidth}px`;
     panel.style.left = `${Math.max(12, Math.min(rect.left, viewportWidth - panelWidth - 12))}px`;
     panel.style.top = `${upward ? Math.max(12, rect.top - panel.offsetHeight - 5) : rect.bottom + 5}px`;
-    openFrame = requestAnimationFrame(() => panel.classList.add("is-opening"));
   }
 
   function normalizeChoices(config, query) {
-    const raw = config.select
-      ? [...config.select.options].filter(option => option.value !== "").map(option => ({ value: option.value, label: option.textContent }))
+    const raw = config.actions ? config.actions.map(action => ({ value: action.id, label: action.textContent.trim(), action })) : config.select
+      ? [...config.select.options].map(option => ({ value: option.value, label: option.textContent }))
       : (config.choices?.() || []).map(toItem);
     const filtered = query ? raw.filter(option => normalize(option.label).includes(normalize(query))) : raw;
     if (query) return filtered;
@@ -109,40 +131,35 @@
   }
 
   function open(config, query = "") {
-    close();
+    close({ resetTypeahead: false, animate: false });
     active = config;
+    config.input.dataset.open = 'true';
     if (config.select) updateTrigger(config);
     list.setAttribute("aria-label", config.ariaLabel || config.input.getAttribute("aria-label") || "Opções disponíveis");
+    list.setAttribute('role', config.actions ? 'menu' : 'listbox');
     items = normalizeChoices(config, query);
-    if (!items.length) {
-      close();
-      return;
-    }
-    list.replaceChildren(...items.map((item, position) => {
-      const option = document.createElement("button");
-      option.type = "button";
-      option.tabIndex = -1;
-      option.className = "cell-option";
-      option.id = `cell-option-${position}`;
-      option.setAttribute("role", "option");
-      option.setAttribute("aria-selected", String(item.value === currentValue(config)));
-      option.textContent = item.label || "Limpar campo";
-      if (item.clear) option.classList.add("clear-option");
-      if (config.kind === "status" && item.value) option.dataset.status = normalize(item.value).replace(/[^a-z0-9]+/g, "-").replace(/-$/g, "");
-      option.addEventListener("pointerdown", event => event.preventDefault());
-      option.addEventListener("click", () => choose(item));
-      return option;
-    }));
+    const rect = config.input.getBoundingClientRect();
+    const above = window.innerHeight - rect.bottom - 16 < 180 && rect.top > window.innerHeight - rect.bottom;
+    window.AppDropdowns.render(list, {
+      open: true, selectedId: items.find(item => !item.clear && normalize(item.value) === normalize(currentValue(config)))?.value ?? currentValue(config), placement: above ? 'above' : 'below', actions: Boolean(config.actions),
+      emptyMessage: config.emptyMessage || (config.freeText && config.input.value.trim() ? 'Pressione Enter para usar o texto digitado.' : 'Nenhuma opção encontrada'),
+      items: items.map(item => ({ id: item.value, label: item.label || 'Limpar campo', clear: item.clear,
+        status: config.kind === 'status' && item.value ? normalize(item.value).replace(/[^a-z0-9]+/g, '-').replace(/-$/g, '') : undefined })),
+      onChange: item => choose(items.find(option => option.value === item.id)),
+    });
     position(config);
     config.input.setAttribute("aria-expanded", "true");
     index = -1;
-    if (!config.freeText) {
+    if (config.actions && items.length) highlight(0);
+    if (!config.freeText && !config.actions) {
       const selectedIndex = items.findIndex(item => item.value === currentValue(config));
       if (selectedIndex >= 0) highlight(selectedIndex);
     }
   }
 
   function handleKeydown(config, event) {
+    if (event.isComposing) return;
+    if (event.altKey && event.shiftKey && ["ArrowUp", "ArrowDown"].includes(event.key)) return;
     if (event.key === "Escape") {
       if (active?.input === config.input) {
         event.preventDefault();
@@ -151,7 +168,27 @@
       }
       return;
     }
-    if (event.key === "Tab") { if (active?.input === config.input) close(); return; }
+    if (event.key === "Tab") {
+      if (active?.input === config.input) { close(); if (config.actions) config.input.focus({ preventScroll: true }); }
+      return;
+    }
+    if (!config.freeText && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      if (active?.input !== config.input) typeaheadBuffer = "";
+      typeaheadBuffer += event.key;
+      window.clearTimeout(typeaheadTimer);
+      typeaheadTimer = window.setTimeout(() => { typeaheadBuffer = ""; }, 850);
+      open(config, typeaheadBuffer);
+      if (items.length) highlight(0);
+      return;
+    }
+    if (!config.freeText && event.key === "Backspace" && active?.input === config.input && typeaheadBuffer) {
+      event.preventDefault();
+      typeaheadBuffer = typeaheadBuffer.slice(0, -1);
+      open(config, typeaheadBuffer);
+      if (items.length) highlight(0);
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (active?.input !== config.input) open(config);
@@ -167,8 +204,11 @@
       if (active?.input === config.input && index >= 0 && items[index]) choose(items[index]);
       else if (active?.input === config.input && config.enterSelectFirst && items[0]) choose(items[0]);
       else if (!config.select && config.freeText) {
+        const exact = normalizeChoices(config, '').find(item => !item.clear && normalize(item.value) === normalize(config.input.value));
+        if (exact) { choose(exact, config); return; }
         config.input.dispatchEvent(new Event("change", { bubbles: true }));
         close();
+        if (config.blurOnCommit) config.input.blur();
       } else if (active?.input !== config.input) open(config);
     } else if (!config.select && !config.freeText && ["Backspace", "Delete"].includes(event.key)) {
       event.preventDefault();
@@ -178,8 +218,8 @@
     }
   }
 
-  function attach(input, choices, { freeText = false, kind = "", openOnClick = true, clearable = true, enterSelectFirst = false, onSelect, onInput } = {}) {
-    const config = { input, choices, freeText, kind, openOnClick, clearable, enterSelectFirst, onSelect, onInput, emptyMessage: "" };
+  function attach(input, choices, { freeText = false, kind = "", openOnClick = true, clearable = true, enterSelectFirst = false, blurOnCommit = false, onSelect, onInput } = {}) {
+    const config = { input, choices, freeText, kind, openOnClick, clearable, enterSelectFirst, blurOnCommit, onSelect, onInput, emptyMessage: "" };
     configs.set(input, config);
     input.removeAttribute("list");
     input.readOnly = !freeText;
@@ -190,7 +230,7 @@
     input.setAttribute("aria-autocomplete", freeText ? "list" : "none");
     input.addEventListener("click", () => {
       if (!openOnClick && !input.value.trim()) return;
-      active?.input === input ? close() : open(config, freeText ? input.value : "");
+      active?.input === input ? close() : open(config, freeText && !openOnClick ? input.value : "");
     });
     if (freeText) input.addEventListener("input", () => {
       if (!input.value.trim() && !openOnClick) {
@@ -246,6 +286,19 @@
     return { trigger, sync: () => updateTrigger(config) };
   }
 
+  function bindActions(details) {
+    const trigger = details.querySelector('summary');
+    const actions = [...details.querySelectorAll('.menu-panel button')];
+    if (!trigger || !actions.length) return;
+    const config = { input: trigger, actions, clearable: false, ariaLabel: trigger.textContent.trim() };
+    trigger.setAttribute('role', 'button');
+    trigger.setAttribute('aria-haspopup', 'menu');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', list.id);
+    trigger.addEventListener('click', event => { event.preventDefault(); active?.input === trigger ? close() : open(config); });
+    trigger.addEventListener('keydown', event => handleKeydown(config, event));
+  }
+
   function refresh(input) {
     const config = configs.get(input);
     if (active?.input === input) open(active, input.value);
@@ -263,9 +316,11 @@
   document.addEventListener("pointerdown", event => {
     if (active && event.target !== active.input && !panel.contains(event.target)) close();
   });
+  list.addEventListener('keydown', event => { if (active?.actions) handleKeydown(active, event); });
   window.addEventListener("resize", close);
   document.addEventListener("scroll", event => { if (active && !panel.contains(event.target)) close(); }, true);
-  window.cellOptions = { attach, bindSelect, refresh, setEmptyMessage, sync: select => configs.get(select) && updateTrigger(configs.get(select)), close };
+  window.cellOptions = { attach, bindSelect, bindActions, refresh, setEmptyMessage, sync: select => configs.get(select) && updateTrigger(configs.get(select)), close };
+  document.querySelectorAll('details.popover-menu').forEach(bindActions);
 
   document.querySelectorAll("select[data-menu-select]").forEach(select => bindSelect(select, {
     trigger: select.dataset.menuTrigger ? document.getElementById(select.dataset.menuTrigger) : null,

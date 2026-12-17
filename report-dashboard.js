@@ -1,9 +1,9 @@
 /* Report presentation: derived summaries and local filters, never database writes. */
 (() => {
   const $ = id => document.getElementById(id);
-  const token = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  const token = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
   const rank = value => Number(token(value).match(/\d+/)?.[0] ?? 99);
-  const critical = row => (rank(row.priority) >= 0 && rank(row.priority) <= 4) || token(row.failure) === 'INOPERANTE';
+  const critical = row => rank(row.priority) <= 3;
   let criticalOnly = false;
   let currentRows = [];
   const filterFields = { 'filter-base': 'base', 'filter-priority': 'priority', 'filter-status': 'status' };
@@ -41,8 +41,6 @@
       $(name+'-percent').textContent = `${percent}%`;
       $(name+'-progress').value = percent;
     }
-    $('notification-critical').textContent = `${criticalCount} ${criticalCount===1?'site crítico':'sites críticos'}: prioridade de nível 0 a 4 ou falha INOPERANTE.`;
-    document.querySelector('.notification-dot').hidden = criticalCount===0;
     for (const [id,key] of Object.entries(filterFields)) options(id,currentRows,key);
     updateCardStates(); fitRows();
   }
@@ -52,7 +50,6 @@
   function visible(count) {
     const empty = $('empty-results');
     empty.hidden = count > 0;
-    $('visible-records').textContent = `${count} de ${currentRows.length} atendimentos`;
     requestAnimationFrame(fitRows);
   }
   function confirmed(rows) {
@@ -65,7 +62,6 @@
     } else { time.removeAttribute('datetime'); time.textContent = rows.length ? 'Não disponível' : 'Sem atendimentos'; }
   }
   function sync(message,state) {
-    $('notification-sync').textContent = message;
     document.querySelector('.updated-card').dataset.sync=state;
     document.querySelector('.toolbar').dataset.sync=state;
     $('retry-sync').setAttribute('aria-busy',String(state==='pending'));
@@ -93,14 +89,12 @@
   }
   $('clear-filters').addEventListener('click',clear);
   const empty=document.createElement('div');empty.id='empty-results';empty.className='empty-results';empty.hidden=true;
-  const copy=document.createElement('p');copy.textContent='Nenhum atendimento corresponde à busca e aos filtros.';
-  const reset=document.createElement('button');reset.type='button';reset.className='report-button';reset.textContent='Limpar busca e filtros';reset.addEventListener('click',clear);
+  const copy=document.createElement('p');copy.textContent='Nenhum atendimento corresponde aos filtros.';
+  const reset=document.createElement('button');reset.type='button';reset.className='report-button';reset.textContent='Limpar filtros';reset.addEventListener('click',clear);
   empty.append(copy,reset);document.querySelector('.table-wrap').after(empty);
-  const count=document.createElement('span');count.id='visible-records';count.setAttribute('role','status');document.querySelector('.report-actions').append(count);
   $('print-report').addEventListener('click',()=>{document.querySelector('.export-menu').open=false;window.print();});
   $('export-button').addEventListener('click',()=>{document.querySelector('.export-menu').open=false;});
   document.addEventListener('keydown',event=>{
-    if ((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k') {event.preventDefault();$('search').focus();}
     if (event.key==='Escape') document.querySelectorAll('.popover-menu[open]').forEach(menu=>menu.open=false);
   });
   document.addEventListener('pointerdown',event=>document.querySelectorAll('.popover-menu[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;}));

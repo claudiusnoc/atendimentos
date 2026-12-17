@@ -68,15 +68,7 @@ body { overflow-x: hidden; }
 #attendance-table .notes-input { text-align: left; }
 #attendance-table .priority-input { text-align: center; font-variant-numeric: tabular-nums; border-radius: 4px; }
 #attendance-table .failure-input[data-failure="inoperante"] { color: #4b535a; background: #e8ebed; font-weight: 700; }
-#attendance-table .action-cell { width: 40px; padding: 4px; }
-#attendance-table .remove-button { display: inline-grid; width: 30px; height: 32px; padding: 0; place-items: center; opacity: 0; color: #647078; pointer-events: none; }
-.remove-button svg { width: 16px; height: 16px; }
-#attendance-table .action-cell:hover .remove-button,
-#attendance-table .remove-button:focus-visible { opacity: 1; pointer-events: auto; }
-#attendance-table .remove-button:hover { background: #fff0ed; color: #a44333; }
-#attendance-table .remove-button:focus-visible { outline: 2px solid #1769c2; outline-offset: -2px; }
-@media (hover: none) { #attendance-table .remove-button { opacity: 1; pointer-events: auto; } }
-@media print { .column-resizer, .remove-button, .sort-icon { visibility: hidden; } }
+@media print { .column-resizer, .remove-button, .row-drag-handle, .sort-icon { visibility: hidden; } }
 .failure-input,
 .status-input { font-size: 11px; }
 /* Keep blank selects visually quiet; reveal the native affordance on focus. */
@@ -160,18 +152,6 @@ body { overflow-x: hidden; }
 .sort-button[data-direction="asc"], .sort-button[data-direction="desc"] { color: #174e78; }
 .sort-button[data-direction="asc"] .sort-icon, .sort-button[data-direction="desc"] .sort-icon { color: #174e78; }
 #attendance-table th[aria-sort="ascending"], #attendance-table th[aria-sort="descending"] { background: #dce7ef; }
-#attendance-table .voltage-input { font-weight: 650; font-variant-numeric: tabular-nums; }
-#attendance-table .voltage-input[data-voltage="green"] { color: #19734a; background: #edf7f0; }
-#attendance-table .voltage-input[data-voltage="blue"] { color: #1769aa; background: #edf4fa; }
-#attendance-table .voltage-input[data-voltage="yellow"] { color: #856000; background: #fff8e5; }
-#attendance-table .voltage-input[data-voltage="red"] { color: #bd333c; background: #fff0f1; }
-.voltage-field { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: center; gap: 2px; }
-.voltage-field .voltage-input[data-voltage]:not([data-voltage=""]) { width: calc(100% - 14px); flex: 0 1 calc(100% - 14px); padding-right: 1px; padding-left: 4px; text-align: right; }
-.voltage-unit { display: none; flex: 0 0 auto; margin-right: 6px; font-size: 11px; font-weight: 700; line-height: 1; }
-.voltage-input[data-voltage="green"] + .voltage-unit { display: inline; color: #19734a; }
-.voltage-input[data-voltage="blue"] + .voltage-unit { display: inline; color: #1769aa; }
-.voltage-input[data-voltage="yellow"] + .voltage-unit { display: inline; color: #856000; }
-.voltage-input[data-voltage="red"] + .voltage-unit { display: inline; color: #bd333c; }
 .cell-input[role="combobox"][readonly] { cursor: pointer; }
 .cell-options { position: fixed; z-index: 100; box-sizing: border-box; padding: 4px; overflow: hidden; border: 1px solid #e6c5cc; border-radius: 9px; background: #fff; box-shadow: 0 8px 20px rgba(59,32,39,.12), 0 1px 3px rgba(59,32,39,.05); transform-origin: top center; }
 .cell-options.is-opening { animation: option-menu-arrive 150ms cubic-bezier(.2,.75,.3,1) both; }
