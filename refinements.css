@@ -166,10 +166,15 @@ body { overflow-x: hidden; }
 .cell-option[data-status]::before { content: ""; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--status-dot, #647078); }
 .cell-option[data-status="acionado"] { --status-dot: #6c9d54; }
 .cell-option[data-status="em-deslocamento"] { --status-dot: #174ea6; }
+.cell-option[data-status="no-site"] { --status-dot: #0e8590; }
 .cell-option[data-status="gmg-acoplado"] { --status-dot: #38761d; }
 .cell-option[data-status="monitorando"] { --status-dot: #c37725; }
+.cell-option[data-status="aguard-concess"] { --status-dot: #7736ac; }
+.cell-option[data-status="aguard-apoio"] { --status-dot: #4f6499; }
+.cell-option[data-status="aguard-acesso"] { --status-dot: #546273; }
 .cell-option[data-status="indisp-tecnica"] { --status-dot: #b28a19; }
 .cell-option[data-status="sem-acesso"] { --status-dot: #c00000; }
+.cell-option[data-status="normalizado"] { --status-dot: #17996e; }
 .clear-option { color: #647078; font-size: 11px; }
 @keyframes option-menu-arrive { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes option-menu-arrive-up { from { opacity: 0; transform: translateY(4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }

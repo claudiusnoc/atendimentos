@@ -78,10 +78,15 @@ class Catalog:
         self.statuses: list[str] = [
             "ACIONADO",
             "EM DESLOCAMENTO",
+            "NO SITE",
             "GMG ACOPLADO",
             "MONITORANDO",
+            "AGUARD. CONCESS.",
+            "AGUARD. APOIO",
+            "AGUARD. ACESSO",
             "INDISP. TÉCNICA",
             "SEM ACESSO",
+            "NORMALIZADO",
         ]
         self.report_rows: list[dict[str, str]] = []
         self.attendimentos_available = False

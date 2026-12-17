@@ -158,7 +158,7 @@ button.summary-card[aria-pressed="true"] { outline: 2px solid var(--report-blue)
 #attendance-table .priority-input { font-size: 11px; font-weight: 750; }
 #attendance-table .priority-input:not([data-priority="nivel-5"]):not([data-priority=""]) { color: #fff; }
 #attendance-table .status-input { padding-top: 0; padding-bottom: 0; font-size: 10px; line-height: 26px; font-weight: 700; }
-#attendance-table .status-input[data-status="gmg-acoplado"], #attendance-table .status-input[data-status="em-deslocamento"], #attendance-table .status-input[data-status="sem-acesso"] { color: #fff; }
+#attendance-table .status-input[data-status="gmg-acoplado"], #attendance-table .status-input[data-status="em-deslocamento"], #attendance-table .status-input[data-status="sem-acesso"], #attendance-table .status-input[data-status="no-site"], #attendance-table .status-input[data-status="aguard-concess"], #attendance-table .status-input[data-status="aguard-apoio"], #attendance-table .status-input[data-status="aguard-acesso"], #attendance-table .status-input[data-status="normalizado"] { color: #fff; }
 /* Warmer, more saturated semantic colors; the existing 3D surface treatment stays intact. */
 #attendance-table .priority-input[data-priority="nivel-0"] { background-color: #15171b; color: #fff; }
 #attendance-table .priority-input[data-priority="nivel-1"] { background-color: #c51620; color: #fff; }
@@ -173,6 +173,11 @@ button.summary-card[aria-pressed="true"] { outline: 2px solid var(--report-blue)
 #attendance-table .status-input[data-status="indisp-tecnica"] { background-color: #f7c93e; color: #463300; }
 #attendance-table .status-input[data-status="sem-acesso"] { background-color: #c51620; color: #fff; }
 #attendance-table .status-input[data-status="em-deslocamento"] { background-color: #1c5ebe; color: #fff; }
+#attendance-table .status-input[data-status="no-site"] { background-color: #0e8590; color: #fff; }
+#attendance-table .status-input[data-status="aguard-concess"] { background-color: #7736ac; color: #fff; }
+#attendance-table .status-input[data-status="aguard-apoio"] { background-color: #4f6499; color: #fff; }
+#attendance-table .status-input[data-status="aguard-acesso"] { background-color: #546273; color: #fff; }
+#attendance-table .status-input[data-status="normalizado"] { background-color: #17996e; color: #fff; }
 /* Raised, tactile finish for populated priority and status cells. The translucent
    highlights preserve each semantic color while adding a quiet bevel. */
 #attendance-table .priority-input[data-priority]:not([data-priority=""]),
