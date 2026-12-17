@@ -820,6 +820,8 @@ async function enterAuthenticatedUser(user) {
       applyActiveRegion(readUserRegion(user.id));
       await loadReport();
       if (generation !== sessionGeneration) return;
+      document.body.dataset.auth = "ready";
+      document.querySelector("#signout-button").hidden = !cloudClient || isClaroMode;
       screen.hidden = true;
       document.body.dataset.regionalTransition = "entering";
       setTimeout(() => delete document.body.dataset.regionalTransition, 750);
@@ -912,6 +914,7 @@ document.querySelector("#confirm-account-region").addEventListener("click", asyn
     window.reportDashboard?.clear();
     lastGridEditAt = 0;
   }
+  const generation = sessionGeneration;
   applyActiveRegion(selected);
   if (cloudLoaded && isClaroMode) {
     if (cloudClient) await refreshCloudRows({ onResume: true });
@@ -923,6 +926,10 @@ document.querySelector("#confirm-account-region").addEventListener("click", asyn
   } else {
     await loadReport();
   }
+  if (generation !== sessionGeneration) return;
+  document.body.dataset.auth = "ready";
+  document.querySelector("#auth-screen").hidden = true;
+  document.querySelector("#signout-button").hidden = !cloudClient || isClaroMode;
   saveWorkspaceView("report");
   document.body.dataset.regionalTransition = "entering";
   regionSetupDialog.close();

@@ -32,7 +32,7 @@ function RegionalSelection() {
   React.useEffect(() => {
     const audio = new Audio("/public/folder-click.mp3");
     audio.preload = "auto";
-    audio.volume = 0.4;
+    audio.volume = 0.2;
     folderClickAudio.current = audio;
     return () => { audio.pause(); folderClickAudio.current = null; };
   }, []);
