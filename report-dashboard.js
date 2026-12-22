@@ -4,6 +4,7 @@
   const token = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
   const rank = value => Number(token(value).match(/\d+/)?.[0] ?? 99);
   const critical = row => rank(row.priority) <= 3;
+  const desktop = matchMedia('screen and (min-width: 1024px), screen and (min-width: 768px) and (pointer: fine)');
   let criticalOnly = false;
   let currentRows = [];
   const filterFields = { 'filter-base': 'base', 'filter-priority': 'priority', 'filter-status': 'status' };
@@ -15,22 +16,33 @@
   }
   function options(id, rows, key) {
     const select = $(id), selected = select.value;
-    const values = [...new Set(rows.map(row => row[key]).filter(Boolean))].sort((a,b) => key === 'priority' ? rank(a)-rank(b) : a.localeCompare(b,'pt-BR'));
+    // "Nível 5" from the catalogue and "NÍVEL 5" are one option.
+    const values = [...new Set(rows.map(row => String(row[key] ?? '').trim().toLocaleUpperCase('pt-BR')).filter(Boolean))].sort((a,b) => key === 'priority' ? rank(a)-rank(b) : a.localeCompare(b,'pt-BR'));
     if (selected && !values.includes(selected)) values.push(selected);
     if (JSON.stringify([...select.options].slice(1).map(o=>o.value)) === JSON.stringify(values)) return;
     const placeholder = select.options[0].textContent;
     select.replaceChildren(new Option(placeholder, ''), ...values.map(value=>new Option(value,value)));
     select.value = selected;
   }
-  function fitRows() {
-    document.querySelectorAll('#records textarea').forEach(input => {
-      input.style.height = '26px';
-      if (input.offsetWidth) input.style.height = `${Math.max(26, input.scrollHeight + 2)}px`;
-    });
+  // `columns` (cell positions) limits the work to the ones that changed width.
+  function fitRows(columns) {
+    let fields = [...document.querySelectorAll('#records textarea')];
+    // Text that never wraps keeps its height at any width.
+    if (Array.isArray(columns)) fields = fields.filter(input => columns.includes(input.closest('td').cellIndex) && getComputedStyle(input).whiteSpace !== 'nowrap');
+    if (!fields.length) return;
+    const sheet = document.querySelector('.table-wrap');
+    // All the reads together, so the page is laid out once and not once per field.
+    // The room below keeps a page scrolled to the end from jumping while the fields are short.
+    sheet.style.paddingBottom = '100000px';
+    fields.forEach(input => { input.style.height = '26px'; });
+    const heights = fields.map(input => input.offsetWidth ? Math.max(26, input.scrollHeight + 2) : 26);
+    fields.forEach((input, index) => { input.style.height = `${heights[index]}px`; });
+    sheet.style.paddingBottom = '';
   }
   function update(rows) {
     currentRows = rows.filter(row=>row.site);
     const total = currentRows.length;
+    if ($('sheet-count')) $('sheet-count').textContent = `${total} ${total === 1 ? 'atendimento' : 'atendimentos'}`;
     const criticalCount = new Set(currentRows.filter(critical).map(row=>token(row.site))).size;
     const transit = currentRows.filter(row=>token(row.status)==='EM DESLOCAMENTO').length;
     const gmg = currentRows.filter(row=>token(row.status)==='GMG ACOPLADO').length;
@@ -50,7 +62,16 @@
   function visible(count) {
     const empty = $('empty-results');
     empty.hidden = count > 0;
-    requestAnimationFrame(fitRows);
+    if (!empty.hidden && desktop.matches) {
+      const term = $('search').value.trim();
+      const filtered = criticalOnly || Object.keys(filterFields).some(id=>$(id).value);
+      copy.textContent = !term && !filtered ? 'Nenhum atendimento registrado nesta regional.'
+        : !term ? 'Nenhum atendimento corresponde aos filtros.'
+        : `Nada encontrado para “${term}”${filtered ? ' com estes filtros' : ''}.`;
+      reset.textContent = !filtered ? 'Limpar busca' : term ? 'Limpar busca e filtros' : 'Limpar filtros';
+      reset.hidden = !term && !filtered;
+    }
+    requestAnimationFrame(() => fitRows());
   }
   function confirmed(rows) {
     const timestamps = rows.map(row=>Date.parse(row.updated_at)).filter(Number.isFinite);
@@ -92,12 +113,6 @@
   const copy=document.createElement('p');copy.textContent='Nenhum atendimento corresponde aos filtros.';
   const reset=document.createElement('button');reset.type='button';reset.className='report-button';reset.textContent='Limpar filtros';reset.addEventListener('click',clear);
   empty.append(copy,reset);document.querySelector('.table-wrap').after(empty);
-  $('print-report').addEventListener('click',()=>{document.querySelector('.export-menu').open=false;window.print();});
-  $('export-button').addEventListener('click',()=>{document.querySelector('.export-menu').open=false;});
-  document.addEventListener('keydown',event=>{
-    if (event.key==='Escape') document.querySelectorAll('.popover-menu[open]').forEach(menu=>menu.open=false);
-  });
-  document.addEventListener('pointerdown',event=>document.querySelectorAll('.popover-menu[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;}));
-  new ResizeObserver(fitRows).observe(document.querySelector('.table-wrap'));
+  new ResizeObserver(() => fitRows()).observe(document.querySelector('.table-wrap'));
   window.reportDashboard={update,matches,visible,confirmed,sync,fitRows,clear};
 })();

@@ -38,10 +38,28 @@ create policy atendimentos_claro_readonly
 -- 4. Tabela leve opcional para sincronizar o supervisor ativo de cada regional
 --    com a visualização da Claro em tempo real (sem alterar `atendimentos`).
 create table if not exists public.regional_turnos (
-  region text primary key check (region in ('METRO', 'BH')),
+  region text primary key check (region in ('BH', 'METRO', 'OESTE', 'NORTE/LESTE', 'SUL', 'ZONA DA MATA')),
   supervisor text not null default '',
   updated_at timestamptz not null default now()
 );
+
+alter table public.atendimentos
+  drop constraint if exists atendimentos_region_valid,
+  add constraint atendimentos_region_valid
+    check (region in ('BH', 'METRO', 'OESTE', 'NORTE/LESTE', 'SUL', 'ZONA DA MATA'));
+
+alter table public.regional_turnos
+  drop constraint if exists regional_turnos_region_check,
+  add constraint regional_turnos_region_check
+    check (region in ('BH', 'METRO', 'OESTE', 'NORTE/LESTE', 'SUL', 'ZONA DA MATA'));
+
+insert into public.regional_turnos (region, supervisor)
+values
+  ('OESTE', 'ARTHUR GOMES'),
+  ('NORTE/LESTE', 'PAULO DE FREITAS'),
+  ('SUL', 'ADRIANO FRANCISCO'),
+  ('ZONA DA MATA', 'MARCELO MIRANDA')
+on conflict (region) do nothing;
 
 alter table public.regional_turnos enable row level security;
 revoke all on table public.regional_turnos from anon, authenticated;

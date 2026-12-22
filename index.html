@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Relatório operacional de atendimentos massivos." />
-    <title>Tempest Vision</title><meta name="color-scheme" content="light dark" /><meta name="theme-color" content="#f6f7f9" /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-title" content="Tempest Vision" /><link rel="apple-touch-icon" href="/public/app-icon-192.png" />
+    <title>Tempest Vision</title><meta name="color-scheme" content="light dark" /><meta name="theme-color" content="#dfe5e9" /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-title" content="Tempest Vision" /><link rel="apple-touch-icon" href="/public/app-icon-192.png" />
     <link rel="icon" type="image/png" sizes="1254x1254" href="/public/favicon-premium.png?v=2" />
     <link id="tempest-manifest" rel="manifest" href="/public/manifest.webmanifest" />
     <script>
@@ -22,7 +22,7 @@
         const colorScheme = document.querySelector('meta[name="color-scheme"]');
         if (colorScheme) colorScheme.content = theme;
         const themeColor = document.querySelector('meta[name="theme-color"]');
-        if (themeColor) themeColor.content = theme === "dark" ? "#111a23" : "#f6f7f9";
+        if (themeColor) themeColor.content = theme === "dark" ? "#16212b" : "#dfe5e9";
         window.__tempestInstallPrompt = null;
         window.addEventListener("beforeinstallprompt", (event) => {
           event.preventDefault();
@@ -31,23 +31,25 @@
       })();
     </script>
     <style>
-      html { color-scheme: light; background-color: #f6f7f9; background-image: radial-gradient(#18181b18 1px, transparent 1px); background-size: 22px 22px; }
-      html[data-theme="dark"] { color-scheme: dark; background-color: #111a23; background-image: radial-gradient(#ffffff12 1px, transparent 1px); }
-      body[data-auth="locked"] { margin: 0; overflow: hidden; background-color: #f6f7f9; background-image: radial-gradient(#18181b18 1px, transparent 1px); background-size: 22px 22px; }
-      html[data-theme="dark"] body[data-auth="locked"] { background-color: #111a23; background-image: radial-gradient(#ffffff12 1px, transparent 1px); }
+      html { color-scheme: light; background-color: #dfe5e9; }
+      html[data-theme="dark"] { color-scheme: dark; background-color: #16212b; }
+      body[data-auth="locked"] { margin: 0; overflow: hidden; background-color: #dfe5e9; }
+      html[data-theme="dark"] body[data-auth="locked"] { background-color: #16212b; }
       body[data-auth="locked"] .app-shell { visibility: hidden; }
     </style>
-    <link rel="stylesheet" href="/styles.css?v=statuses-20261217-1" />
-    <link rel="stylesheet" href="/refinements.css?v=statuses-20261217-1" />
-    <link rel="stylesheet" href="/sync.css?v=region-preference-20261031-1" />
-    <link rel="stylesheet" href="/report-layout.css?v=statuses-20261217-1" />
+    <link rel="stylesheet" href="/styles.css?v=folha-20261222-1" />
+    <link rel="stylesheet" href="/refinements.css?v=exportar-20261222-1" />
+    <link rel="stylesheet" href="/sync.css?v=folha-20261222-1" />
+    <link rel="stylesheet" href="/report-layout.css?v=exportar-20261222-1" />
     <link rel="stylesheet" href="/weather-widget.css?v=region-preference-20261031-1" />
-    <link rel="stylesheet" href="/mobile-report.css?v=polish-20261217-4" />
-    <link rel="stylesheet" href="/theme.css?v=polish-20261217-3" />
-    <link rel="stylesheet" href="/public/region-selection.css" />
-    <link rel="stylesheet" href="/public/dropdowns.css" />
-    <link rel="stylesheet" href="/public/weather-day-switcher.css" />
-    <script src="/public/region-selection.js?v=no-boot-flash-20261217-1" defer></script>
+    <link rel="stylesheet" href="/mobile-report.css?v=exportar-20261222-1" />
+    <link rel="stylesheet" href="/theme.css?v=exportar-20261222-1" />
+    <link rel="stylesheet" href="/public/region-selection.css?v=codigos-20261222-4" />
+    <link rel="stylesheet" href="/public/dropdowns.css?v=exportar-20261222-1" />
+    <link rel="stylesheet" href="/public/weather-day-switcher.css?v=folha-20261222-1" />
+    <link rel="stylesheet" href="/folha.css?v=colunas-20261222-1" />
+    <link rel="stylesheet" href="/export-report.css?v=exportar-20261222-1" />
+    <script src="/public/region-selection.js?v=codigos-20261222-4" defer></script>
   </head>
   <body data-auth="locked">
     <script>
@@ -76,6 +78,7 @@
           </fieldset>
           <p class="auth-message" id="auth-message" role="status" aria-live="polite"></p>
           <button class="sr-only" id="auth-submit" type="submit">Entrar</button>
+          <button class="auth-submit" id="auth-back" type="button" hidden>Voltar</button>
         </form>
         <form id="password-recovery-form" hidden>
           <label for="new-access-code">Novo código de acesso</label>
@@ -92,7 +95,7 @@
         <div class="brand" aria-label="Tempest Vision">
           <button type="button" id="back-to-regions" class="back-to-regions" aria-label="Voltar à escolha de regional" title="Voltar às regionais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h15"/></svg></button>
           <a class="brand-home" href="#top" aria-label="EQS Engenharia — voltar ao início"><img class="brand-logo" src="/eqs_engenharia_logo.jpg" alt="EQS Engenharia" /><span class="brand-logo-divider claro-only-brand" aria-hidden="true"></span><img class="brand-logo brand-logo--claro claro-only-brand" src="/public/claro-logo.png" alt="Claro" /></a>
-          <select id="region-select" class="region-select-source" data-menu-select data-menu-trigger="region-trigger" data-menu-label="#brand-region" aria-label="Selecionar regional"><option value="METRO">METRO</option><option value="BH">BH</option></select>
+          <select id="region-select" class="region-select-source" data-menu-select data-menu-trigger="region-trigger" data-menu-label="#brand-region" aria-label="Selecionar regional"><option value="BH">BH</option><option value="METRO" selected>METRO</option><option value="OESTE">OESTE</option><option value="NORTE/LESTE">NORTE/LESTE</option><option value="SUL">SUL</option><option value="ZONA DA MATA">ZONA DA MATA</option></select>
           <button class="brand-name region-trigger" id="region-trigger" type="button" aria-label="Selecionar regional"><span id="brand-region">METRO</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7 5 5 5-5"/></svg></button>
           <span class="brand-report-title">TEMPEST VISION</span>
           <span class="mobile-supervisor-name" id="mobile-supervisor-name">Claudius Igor</span>
@@ -103,7 +106,7 @@
             <input id="search" type="search" value="" placeholder="Buscar estação, técnico, base, status…" autocomplete="off" spellcheck="false" aria-label="Buscar atendimentos" aria-keyshortcuts="Control+K Meta+K" />
             <kbd class="search-shortcut" aria-hidden="true">Ctrl+K</kbd>
           </label>
-          <div class="report-heading-actions"><details class="export-menu popover-menu"><summary class="report-button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>Exportar<svg class="chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></svg></summary><div class="menu-panel"><button id="export-button" type="button">Exportar relatório em CSV</button><button id="print-report" type="button">Imprimir / salvar PDF</button></div></details><button id="retry-sync" type="button" class="report-button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 5"/></svg><span>Atualizar</span></button></div>
+          <div class="report-heading-actions"><button id="open-export" type="button" class="report-button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg><span>Exportar</span></button><button id="retry-sync" type="button" class="report-button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 5"/></svg><span>Atualizar</span></button></div>
         </div>
         <div class="shift-meta">
           <span class="shift-datetime"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7.25"/><path d="M10 5.5V10l3 1.8"/></svg><time id="report-clock"></time></span>
@@ -117,10 +120,15 @@
           <button class="signout-button" id="signout-button" type="button" hidden>Sair</button>
         </div>
       </header>
+      <div class="fichario">
+      <div class="fundo" aria-hidden="true"></div>
+      <div class="folha">
+      <div class="aba"><svg class="curva" viewBox="0 0 54 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0C26 0 28 44 54 44L0 44Z"/></svg><span class="aba-regiao" id="sheet-region"></span><span class="aba-total" id="sheet-count"></span></div>
+      <div class="papel">
       <section class="report-overview" aria-label="Resumo dos atendimentos">
-        <button class="summary-card critical-card" id="critical-card" type="button" aria-pressed="false" title="Filtrar sites críticos"><span class="summary-icon"><img class="critical-site-icon" src="/site-critico-icon.png?v=telecom-tower-2" alt="" aria-hidden="true" /></span><span class="summary-content"><span class="summary-label">Sites críticos</span><strong class="summary-number" id="critical-count">—</strong><span class="summary-footnote critical-criteria" aria-label="Filtro de sites críticos: prioridades de nível zero a três"><span class="critical-priority-tag">Nível 0–3</span></span></span><svg class="card-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-        <button class="summary-card transit-card" id="transit-card" type="button" aria-pressed="false"><span class="summary-icon"><img class="transit-vehicle-icon" src="/em-deslocamento-icon.png" alt="" aria-hidden="true" /></span><span class="summary-content"><span class="summary-label">Em deslocamento</span><strong class="summary-number" id="transit-count">—</strong><span class="summary-measure"><span id="transit-percent">—%</span><progress id="transit-progress" value="0" max="100" aria-label="Percentual em deslocamento"></progress></span></span><svg class="card-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-        <button class="summary-card gmg-card" id="gmg-card" type="button" aria-pressed="false"><span class="summary-icon"><img class="gmg-generator-icon" src="/gmg-acoplado-icon-side.png?v=side-20261002-1" alt="" aria-hidden="true" /></span><span class="summary-content"><span class="summary-label">GMGs acoplados</span><strong class="summary-number" id="gmg-count">—</strong><span class="summary-measure"><span id="gmg-percent">—%</span><progress id="gmg-progress" value="0" max="100" aria-label="Percentual de GMGs acoplados"></progress></span></span><svg class="card-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button class="summary-card critical-card" id="critical-card" type="button" aria-pressed="false" title="Filtrar sites críticos"><span class="summary-icon"><img class="critical-site-icon" src="/public/img/torre.webp" alt="" aria-hidden="true" /></span><span class="summary-content"><span class="summary-label">Sites críticos</span><strong class="summary-number" id="critical-count">—</strong><span class="summary-footnote critical-criteria" aria-label="Filtro de sites críticos: prioridades de nível zero a três"><span class="critical-priority-tag">Nível 0–3</span></span></span><svg class="card-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button class="summary-card transit-card" id="transit-card" type="button" aria-pressed="false"><span class="summary-icon"><img class="transit-vehicle-icon" src="/public/img/caminhonete.webp" alt="" aria-hidden="true" /></span><span class="summary-content"><span class="summary-label">Em deslocamento</span><strong class="summary-number" id="transit-count">—</strong><span class="summary-measure"><span id="transit-percent">—%</span><progress id="transit-progress" value="0" max="100" aria-label="Percentual em deslocamento"></progress></span></span><svg class="card-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button class="summary-card gmg-card" id="gmg-card" type="button" aria-pressed="false"><span class="summary-icon"><img class="gmg-generator-icon" src="/public/img/gerador.webp" alt="" aria-hidden="true" /></span><span class="summary-content"><span class="summary-label">GMGs acoplados</span><strong class="summary-number" id="gmg-count">—</strong><span class="summary-measure"><span id="gmg-percent">—%</span><progress id="gmg-progress" value="0" max="100" aria-label="Percentual de GMGs acoplados"></progress></span></span><svg class="card-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
         <svg class="weather-icon-defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="wx-cloud" x1=".15" y1="0" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#aebfce"/></linearGradient>
@@ -137,53 +145,28 @@
             <symbol id="wx-icon-snow" viewBox="0 0 48 48"><path d="M12 25h24a7 7 0 0 0 .4-14 10 10 0 0 0-19-1 7.5 7.5 0 0 0-5.4 15Z" fill="url(#wx-cloud)" stroke="#71869a" stroke-width="1.6"/><g stroke="#5899bd" stroke-width="1.8" stroke-linecap="round"><path d="M16 31v9m-4.5-4.5h9m-7.7-3.2 6.4 6.4m0-6.4-6.4 6.4M32 31v9m-4.5-4.5h9m-7.7-3.2 6.4 6.4m0-6.4-6.4 6.4"/></g></symbol>
           </defs>
         </svg>
-        <section class="summary-card updated-card weather-card" id="weather-widget" data-sync="pending" data-weather-state="loading" aria-label="Chuva atual estimada na regional selecionada" aria-busy="true">
-<div class="wx" aria-label="Previsão do tempo">
-  <div class="wx-bg" data-wx="clear" aria-hidden="true">
-    <div class="wx-sky" data-key="clear">
-      <span class="wx-blob wx-blob--cool"></span>
-      <span class="wx-blob wx-blob--glow"></span>
-    </div>
-    <div class="wx-sky" data-key="cloudy">
-      <span class="wx-blob wx-blob--cloud1"></span>
-      <span class="wx-blob wx-blob--cloud2"></span>
-    </div>
-    <div class="wx-sky" data-key="rain">
-      <span class="wx-blob wx-blob--mist"></span>
-      <span class="wx-rain" data-count="14"></span>
-    </div>
-    <div class="wx-sky" data-key="storm">
-      <span class="wx-blob wx-blob--storm"></span>
-      <span class="wx-rain" data-count="20"></span>
-      <span class="wx-flash"></span>
-    </div>
+        <section class="updated-card weather-card" id="weather-widget" data-sync="pending" data-weather-state="loading" aria-label="Chuva atual estimada na regional selecionada" aria-busy="true">
+<div class="wx">
+  <button type="button" class="wx-open" popovertarget="wx-pop">
+    <svg class="wx-icon" viewBox="0 0 48 48" aria-hidden="true"><use href="#wx-icon-cloud"/></svg>
+    <span class="wx-temp" id="wx-temp">—</span>
+    <span class="wx-text"><span class="wx-cond" id="wx-cond">Carregando previsão</span><span class="wx-where"><span id="wx-place">Clima da regional</span><span id="wx-rain"></span></span></span>
+    <svg class="wx-more" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
+  </button>
+  <div class="wx-pop" id="wx-pop" popover>
+    <p class="wx-pop-title">Chuva nas cidades, últimos 15 min</p>
+    <div class="wx-cities" role="group" aria-label="Cidades da regional"></div>
+    <p class="wx-source"><span id="wx-source-status">Consultando dados</span> <span><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" aria-label="Licença Creative Commons BY 4.0">CC BY 4.0</a></span></p>
   </div>
-
-  <div class="wx-body" role="tabpanel" id="wx-panel" aria-label="Clima atual">
-    <div class="wx-place t-morph" id="wx-place">Clima da regional</div>
-    <div class="wx-hero">
-      <div class="wx-temp"><span class="t-digit-group" id="wx-temp">—</span><span class="wx-deg">°</span></div>
-      <div class="wx-big t-icon-swap" data-state="sun" aria-hidden="true">
-        <span class="t-icon" data-key="sun"><span class="wx-idle wx-idle--spin"><svg class="hi" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="0.75" aria-hidden="true"><path d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/></svg></span></span>
-        <span class="t-icon" data-key="cloud"><span class="wx-idle wx-idle--float"><svg class="hi" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="0.75" aria-hidden="true"><path d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/></svg></span></span>
-        <span class="t-icon" data-key="rain"><span class="wx-idle wx-idle--float"><svg class="hi" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="0.75" aria-hidden="true"><path d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/></svg></span><span class="wx-drops"><span></span><span></span><span></span></span></span>
-        <span class="t-icon" data-key="bolt"><span class="wx-idle wx-idle--flicker"><svg class="hi" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="0.75" aria-hidden="true"><path d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg></span></span>
-      </div>
-    </div>
-    <div class="wx-cond"><span class="t-text-swap" id="wx-cond">Carregando previsão</span></div>
-  </div>
-  <div class="wx-tabs" role="tablist" aria-label="Cidades da regional" aria-orientation="vertical"></div>
-  <div class="wx-source"><span id="wx-source-status">Consultando dados</span> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" aria-label="Licença Creative Commons BY 4.0">©</a></div>
 </div>
-
         </section>
       </section>
       <section class="report-filters" aria-label="Filtros do relatório">
-        <span class="filters-label" aria-hidden="true">FILTRAR POR</span>
-        <div class="report-filter"><span class="filter-control"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></svg><select id="filter-base" data-menu-select aria-label="Filtrar por base técnica"><option value="">Todas as bases</option></select></span></div>
+                <div class="report-filter"><span class="filter-control"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></svg><select id="filter-base" data-menu-select aria-label="Filtrar por base técnica"><option value="">Todas as bases</option></select></span></div>
         <div class="report-filter"><span class="filter-control"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V3m0 1c5-4 10 4 16 0v11c-6 4-11-4-16 0"/></svg><select id="filter-priority" data-menu-select aria-label="Filtrar por prioridade"><option value="">Todas as prioridades</option></select></span></div>
         <div class="report-filter"><span class="filter-control"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><select id="filter-status" data-menu-select aria-label="Filtrar por status"><option value="">Todos os status</option></select></span></div>
         <button type="button" id="clear-filters" class="clear-filters"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18l-7 8v8l-4-2v-6L3 4Z"/></svg>Limpar filtros</button>
+        <button type="button" id="restore-columns" class="restore-columns" title="Voltar todas as colunas à largura automática" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v16M20 4v16M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5"/></svg>Restaurar colunas</button>
       </section>
       <section class="toolbar" aria-label="Estado do relatório">
         <span id="sort-summary" class="sort-summary" role="status"></span>
@@ -193,23 +176,32 @@
       </section>
       <section class="report" id="relatorio" aria-labelledby="report-title">
         <h1 id="report-title" class="sr-only">Relatório de atendimentos</h1>
-        <div class="table-wrap"><table id="attendance-table"><caption class="sr-only">Lista editável de atendimentos massivos</caption><thead><tr><th class="row-tools-head"><span class="sr-only">Mover ou remover linha</span></th><th data-sort-key="site"><button class="sort-button" type="button" data-sort-key="site" aria-label="Classificar por estação" aria-pressed="false">ESTAÇÃO<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="priority"><button class="sort-button" type="button" data-sort-key="priority" aria-label="Classificar por prioridade" aria-pressed="false">PRIORIDADE<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="quantity"><button class="sort-button" type="button" data-sort-key="quantity" aria-label="Classificar por estações que carrega" aria-pressed="false">ESTAÇÕES QUE CARREGA<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="technician"><button class="sort-button" type="button" data-sort-key="technician" aria-label="Classificar por técnico" aria-pressed="false">TÉCNICO<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="base"><button class="sort-button" type="button" data-sort-key="base" aria-label="Classificar por base técnica" aria-pressed="false">BASE<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="failure"><button class="sort-button" type="button" data-sort-key="failure" aria-label="Classificar por falha" aria-pressed="false">FALHA<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="status"><button class="sort-button" type="button" data-sort-key="status" aria-label="Classificar por status" aria-pressed="false">STATUS<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th>OBSERVAÇÃO</th></tr></thead><tbody id="records"></tbody></table></div>
-        <div class="report-actions"><button class="add-line-button" id="add-row-button" type="button" aria-label="Adicionar linha" title="Adicionar linha"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg></button><button type="button" class="mobile-row-action" id="edit-report-rows" aria-pressed="false" aria-controls="records">Editar linhas</button><button type="button" class="mobile-row-action" id="undo-mobile-removal" hidden>Desfazer exclusão</button></div>
+        <div class="table-wrap"><table id="attendance-table"><caption class="sr-only">Lista editável de atendimentos massivos</caption><thead><tr><th class="row-tools-head"><span class="sr-only">Mover ou remover linha</span></th><th data-sort-key="site"><button class="sort-button" type="button" data-sort-key="site" aria-label="Classificar por estação" aria-pressed="false">Estação<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="priority"><button class="sort-button" type="button" data-sort-key="priority" aria-label="Classificar por prioridade" aria-pressed="false">Prioridade<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="quantity"><button class="sort-button" type="button" data-sort-key="quantity" aria-label="Classificar por estações que carrega" aria-pressed="false">Estações que carrega<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="technician"><button class="sort-button" type="button" data-sort-key="technician" aria-label="Classificar por técnico" aria-pressed="false">Técnico<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="base"><button class="sort-button" type="button" data-sort-key="base" aria-label="Classificar por base técnica" aria-pressed="false">Base<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="failure"><button class="sort-button" type="button" data-sort-key="failure" aria-label="Classificar por falha" aria-pressed="false">Falha<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th data-sort-key="status"><button class="sort-button" type="button" data-sort-key="status" aria-label="Classificar por status" aria-pressed="false">Status<span class="sort-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 7 4-4 4 4M6 13l4 4 4-4"></path></svg></span></button></th><th>Observação</th></tr></thead><tbody id="records"></tbody></table></div>
+        <div class="report-actions"><button class="add-line-button" id="add-row-button" type="button" aria-label="Adicionar linha" title="Adicionar linha (Ctrl+Enter)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg><span class="add-line-label">Adicionar linha</span></button><button type="button" class="mobile-row-action" id="edit-report-rows" aria-pressed="false" aria-controls="records">Editar linhas</button><button type="button" class="mobile-row-action" id="undo-mobile-removal" hidden>Desfazer exclusão</button></div>
+        <button type="button" class="export-mobile" id="open-export-mobile" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg><span>Exportar</span></button>
       </section>
+      </div>
+      </div>
+      </div>
     </main>
     <div id="row-removal-root"></div>
     <template id="row-template"><tr><td class="row-tools-cell" data-label="Ações"><div class="row-tools"><button class="row-drag-handle" type="button" draggable="true" aria-label="Mover linha" title="Arraste para reordenar · Alt+Shift+↑/↓ para mover pelo teclado"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="7" cy="5" r="1"/><circle cx="13" cy="5" r="1"/><circle cx="7" cy="10" r="1"/><circle cx="13" cy="10" r="1"/><circle cx="7" cy="15" r="1"/><circle cx="13" cy="15" r="1"/></svg></button><button class="remove-button" type="button" aria-label="Remover linha" title="Remover linha"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></td><td class="site-cell" data-label="Instalação"><input class="cell-input site-input" autocomplete="off" aria-label="Instalação" /></td><td data-label="Prioridade"><input class="cell-input priority-input" aria-label="Prioridade" /></td><td data-label="Estações que carrega"><input class="cell-input quantity-input" aria-label="Estações que carrega" /></td><td data-label="Técnico"><input class="cell-input technician-input" autocomplete="off" aria-label="Técnico" /></td><td data-label="Base técnica"><input class="cell-input base-input" aria-label="Base técnica" /></td><td data-label="Falha"><select class="cell-input failure-input" aria-label="Falha"><option value=""></option></select></td><td data-label="Status"><select class="cell-input status-input" aria-label="Status"><option value=""></option></select></td><td data-label="Observação"><input class="cell-input notes-input" aria-label="Observação" /></td></tr></template>
     <script src="/public/supabase.js" defer></script>
     <script src="/supabase-config.js?v=statuses-20261217-1" defer></script>
-    <script src="/table-layout.js?v=quantity-label-20261003-8" defer></script>
-    <script src="/cell-options.js?v=compact-menus-20261003-5" defer></script>
-    <script src="/report-dashboard.js?v=topbar-cleanup-20261031-1" defer></script>
-    <dialog id="region-setup-dialog" class="region-setup-dialog" aria-labelledby="region-setup-title" autofocus>
+    <script src="/folha.js?v=folha-20261222-6" defer></script>
+    <script src="/table-layout.js?v=colunas-20261222-1" defer></script>
+    <script src="/cell-options.js?v=exportar-20261222-1" defer></script>
+    <script src="/report-dashboard.js?v=colunas-20261222-1" defer></script>
+    <dialog id="region-setup-dialog" class="region-setup-dialog" closedby="none" aria-labelledby="region-setup-title" autofocus>
       <div id="regional-react-root"></div>
       <fieldset class="region-setup-options">
         <legend class="sr-only">Regional desta conta</legend>
-        <label><input type="radio" name="account-region" value="METRO" /><span><strong>METRO</strong><small>Relatório da equipe METRO</small></span></label>
         <label><input type="radio" name="account-region" value="BH" /><span><strong>BH</strong><small>Relatório da equipe BH</small></span></label>
+        <label><input type="radio" name="account-region" value="METRO" /><span><strong>METRO</strong><small>Relatório da equipe METRO</small></span></label>
+        <label><input type="radio" name="account-region" value="OESTE" /><span><strong>OESTE</strong><small>Relatório da equipe OESTE</small></span></label>
+        <label><input type="radio" name="account-region" value="NORTE/LESTE" /><span><strong>NORTE/LESTE</strong><small>Relatório da equipe NORTE/LESTE</small></span></label>
+        <label><input type="radio" name="account-region" value="SUL" /><span><strong>SUL</strong><small>Relatório da equipe SUL</small></span></label>
+        <label><input type="radio" name="account-region" value="ZONA DA MATA" /><span><strong>ZONA DA MATA</strong><small>Relatório da equipe ZONA DA MATA</small></span></label>
       </fieldset>
       <p id="region-setup-message" role="status" aria-live="polite"></p>
       <div class="conflict-actions"><button type="button" id="confirm-account-region">Continuar</button></div>
@@ -221,15 +213,44 @@
       <p>Se a linha foi removida ou alterada antes da exclusão, carregue a versão da nuvem e revise a ação.</p>
       <div class="conflict-actions"><button type="button" id="use-cloud">Usar versão da nuvem</button><button type="button" id="keep-local">Manter minha edição</button><button type="button" id="close-conflict">Decidir depois</button></div>
     </dialog>
+    <dialog id="export-dialog" aria-labelledby="export-title" closedby="any">
+      <div class="export-tab">
+        <h1 id="export-title">Exportar relatório</h1>
+        <button type="button" class="export-close" aria-label="Fechar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <svg class="export-curve" aria-hidden="true" viewBox="0 0 54 44"><path d="M0 0C26 0 28 44 54 44L0 44Z"/></svg>
+      </div>
+      <form class="export-sheet" method="dialog">
+        <div class="export-body">
+          <div class="export-choices">
+            <fieldset id="export-regions" class="export-group"><legend>Macroáreas</legend></fieldset>
+            <fieldset id="export-statuses" class="export-group"><legend>Status</legend></fieldset>
+          </div>
+          <div class="export-output">
+            <fieldset class="export-format"><legend>Formato</legend>
+              <label class="export-option"><input type="radio" name="export-format" value="pdf" checked /><span>PDF ou impressão</span></label>
+              <label class="export-option"><input type="radio" name="export-format" value="csv" /><span>Planilha (CSV)</span></label>
+            </fieldset>
+            <label class="export-option export-notes"><input type="checkbox" id="export-notes" checked /><span>Incluir observações</span></label>
+          </div>
+          <p id="export-warning" class="export-warning" hidden></p>
+          <div id="export-failure" class="export-failure" role="alert" hidden><p></p><button type="button" id="export-retry">Tentar de novo</button></div>
+        </div>
+        <div class="export-footer">
+          <p id="export-status" role="status" aria-live="polite"></p>
+          <button type="submit" id="export-run" aria-describedby="export-status" disabled>Carregando…</button>
+        </div>
+      </form>
+    </dialog>
     <script src="/cloud-sync.js?v=region-preference-20261031-1" defer></script>
     <script src="/table-order.js?v=table-order-v2" defer></script>
-    <script src="/public/catalogue-options.js" defer></script>
-    <script src="/public/technician-presets.js" defer></script>
-    <script src="/app.js?v=no-boot-flash-20261217-1" defer></script>
-    <script src="/weather-data.js?v=regional-rain-20261031-1" defer></script>
-    <script src="/public/weather-day-switcher.js?v=weather-region-sync-20261217-1" defer></script>
-    <script src="/weather-widget.js?v=weather-region-sync-20261217-1" defer></script>
-    <script src="/mobile-report.js?v=polish-20261217-2" defer></script>
-    <script src="/theme-mode.js?v=persist-20261217-1" defer></script>
+    <script src="/public/catalogue-options.js?v=six-regions-20261222-1" defer></script>
+    <script src="/public/technician-presets.js?v=six-regions-20261222-1" defer></script>
+    <script src="/app.js?v=codigos-regiao-20261222-1" defer></script>
+    <script src="/weather-data.js?v=six-regions-20261222-1" defer></script>
+    <script src="/public/weather-day-switcher.js?v=folha-20261222-1" defer></script>
+    <script src="/weather-widget.js?v=folha-20261222-1" defer></script>
+    <script src="/mobile-report.js?v=exportar-20261222-1" defer></script>
+    <script src="/export-report.js?v=exportar-20261222-1" defer></script>
+    <script src="/theme-mode.js?v=folha-20261222-1" defer></script>
   <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });</script></body>
 </html>

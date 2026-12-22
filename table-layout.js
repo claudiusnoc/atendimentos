@@ -2,128 +2,355 @@
 (() => {
   const table = document.querySelector("#attendance-table");
   const wrapper = table.closest(".table-wrap");
-  const storageKey = "atendimentos.column-widths.v2";
+  const headers = table.tHead.rows[0].cells;
+  const restoreButton = document.querySelector("#restore-columns");
+  const storageKey = "atendimentos.column-widths.v3";
+  // width: starting point of the automatic layout, which stays at `comfort` or above while there is room.
+  // min: the narrowest a person can drag to. floor: the same in very narrow windows.
   const columns = [
-    { key: "site", label: "estação", width: 150, min: 128, icon: '<circle cx="12" cy="6" r="1.5"/><path d="m12 8-5 13m5-13 5 13M9 16h6M5 3a7 7 0 0 0 0 8M19 3a7 7 0 0 1 0 8"/>' },
-    { key: "priority", label: "prioridade", width: 128, min: 112, icon: '<path d="m6 11 6-6 6 6M6 18l6-6 6 6"/>' },
-    { key: "quantity", label: "estações que carrega", width: 164, min: 128, icon: '<rect x="9" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M12 9v3M6 15v-3h12v3"/>' },
-    { key: "technician", label: "técnico", width: 144, min: 112, icon: '<path d="M5 10a7 7 0 0 1 14 0M12 3v4M3 10h18M8 12a4 4 0 0 0 8 0M5 21v-2c0-2 3-3 7-3s7 1 7 3v2"/>' },
-    { key: "base", label: "base técnica", width: 108, min: 100, icon: '<path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/>' },
-    { key: "failure", label: "falha", width: 218, min: 140, icon: '<path d="m10.3 4-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0ZM12 9v5m0 3v.1"/>' },
-    { key: "status", label: "status", width: 164, min: 144, icon: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>' },
-    { key: "notes", label: "observação", width: 180, min: 144, icon: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' },
+    { key: "site", label: "estação", width: 138, comfort: 112, min: 88, floor: 84 },
+    { key: "priority", label: "prioridade", width: 140, comfort: 124, min: 120, floor: 84 },
+    { key: "quantity", label: "estações que carrega", width: 164, comfort: 112, min: 108, floor: 84 },
+    { key: "technician", label: "técnico", width: 212, comfort: 162, min: 98, floor: 98 },
+    { key: "base", label: "base técnica", width: 84, comfort: 82, min: 82, floor: 52 },
+    { key: "failure", label: "falha", width: 192, comfort: 120, min: 110, floor: 90 },
+    { key: "status", label: "status", width: 156, comfort: 136, min: 134, floor: 92 },
+    { key: "notes", label: "observação", width: 164, comfort: 144, min: 106, floor: 72 },
   ];
-  const compactWidths = [128, 100, 148, 132, 84, 110, 128, 240];
-  const compactMinimums = [112, 90, 112, 104, 74, 100, 116, 180];
-  columns.forEach((column, index) => { column.width = compactWidths[index]; column.min = compactMinimums[index]; });
-  let saved = {};
-  try {
-    const value = JSON.parse(localStorage.getItem(storageKey) || "{}");
-    if (value && typeof value === "object" && !Array.isArray(value)) saved = value;
-  } catch { /* Invalid or unavailable preferences use the default layout. */ }
-  const clamp = (value, column) => Math.round(Math.max(column.min, Math.min(720, value)));
-  const widths = columns.map((column) => Number.isFinite(saved[column.key]) ? clamp(saved[column.key], column) : column.width);
-  const group = document.createElement("colgroup");
-  const toolsCol = document.createElement("col");
-  toolsCol.dataset.column = "row-tools";
-  const colElements = [toolsCol, ...columns.map(({ key }) => {
+  const last = columns.length - 1;
+  const all = columns.map((_, index) => index);
+  const sum = values => values.reduce((total, value) => total + value, 0);
+  const desktop = matchMedia("screen and (min-width: 1024px), screen and (min-width: 768px) and (pointer: fine)");
+
+  const makeCol = key => {
     const col = document.createElement("col");
     col.dataset.column = key;
     return col;
-  })];
-  colElements.forEach(col => group.append(col));
+  };
+  const toolsCol = makeCol("row-tools");
+  const cols = columns.map(({ key }) => makeCol(key));
+  const group = document.createElement("colgroup");
+  group.append(toolsCol, ...cols);
   table.insertBefore(group, table.tHead);
-  const handles = [];
+
+  // Widths chosen by a person, or null while the automatic layout is in charge.
+  let chosen = readChosen();
+  // Whole pixels on screen now, one per column; they always add up to the room available.
+  let current = [];
   let drag = null;
 
-  function renderWidths() {
-    // Keep the table edge flush with its viewport. Observations absorb spare width,
-    // including when a saved column preference would otherwise leave a blank gutter.
-    const rendered = [...widths];
-    rendered[7] += Math.max(0, wrapper.clientWidth - 44 - widths.reduce((sum, width) => sum + width, 0));
-    colElements[0].style.width = "44px";
-    rendered.forEach((width, index) => {
-      colElements[index + 1].style.width = `${width}px`;
-      handles[index]?.setAttribute("aria-valuenow", String(width));
-      handles[index]?.setAttribute("aria-valuetext", `${width} pixels`);
-    });
-    table.style.width = `${rendered.reduce((sum, width) => sum + width, 44)}px`;
+  function readChosen() {
+    try {
+      const value = JSON.parse(localStorage.getItem(storageKey));
+      const widths = columns.map(({ key }) => value.widths[key]);
+      if (widths.every(width => Number.isInteger(width) && width >= 40 && width <= 5000)) return widths;
+    } catch { /* Missing, invalid or unavailable preferences use the automatic layout. */ }
+    return null;
   }
   function persist() {
-    try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch { /* Resizing still works when storage is unavailable. */ }
+    try {
+      if (chosen) localStorage.setItem(storageKey, JSON.stringify({ widths: Object.fromEntries(columns.map(({ key }, index) => [key, chosen[index]])) }));
+      else localStorage.removeItem(storageKey);
+    } catch { /* Resizing still works when storage is unavailable. */ }
+    if (restoreButton) restoreButton.hidden = !chosen;
   }
-  function resize(index, width) {
-    widths[index] = clamp(width, columns[index]);
-    saved[columns[index].key] = widths[index];
-    renderWidths();
+
+  /* ---------------------------------------------------------------- space */
+  // The row-tools column does not exist in the read-only view.
+  const toolsWidth = () => document.body.dataset.viewerMode === "claro" ? 0 : 44;
+  const roomNow = () => Math.floor(parseFloat(getComputedStyle(wrapper).width) || 0) - toolsWidth();
+  // Pixels the page scrollbar takes from the table. It comes and goes with the number of rows, so only
+  // the end of the table gives way to it: filtering or changing region never moves the other columns.
+  function scrollbarNow() {
+    const visible = document.documentElement.clientWidth;
+    return document.querySelector(".app-shell").offsetWidth < visible ? 0 : Math.max(0, innerWidth - visible);
   }
+  // Limits for dragging: always leaves some slack, even in narrow windows.
+  function limitsFor(room) {
+    const minimum = columns.map(column => column.min);
+    const floor = columns.map(column => column.floor);
+    const excess = sum(minimum) - room * .93;
+    if (excess <= 0) return minimum;
+    const share = Math.min(1, excess / (sum(minimum) - sum(floor)));
+    return minimum.map((value, index) => Math.floor(value - (value - floor[index]) * share));
+  }
+  // Takes `amount` from the columns in the order given, each down to its limit. Returns what was taken.
+  function take(widths, order, limits, amount) {
+    let left = amount;
+    for (const index of order) {
+      const cut = Math.min(left, Math.max(0, widths[index] - limits[index]));
+      widths[index] -= cut;
+      left -= cut;
+      if (left <= 0) break;
+    }
+    return amount - left;
+  }
+  // Moves only the right edge of the table, from the last column back.
+  function fitEnd(widths, room) {
+    const result = [...widths];
+    const extra = room - sum(result);
+    if (extra >= 0) { result[last] += extra; return result; }
+    const missing = -extra - take(result, [...all].reverse(), limitsFor(room), -extra);
+    return missing > 0 ? scale(result, room) : result;
+  }
+  // Same proportions in another width; a column that would pass its limit stops there and the others share the rest.
+  function scale(widths, room) {
+    const total = sum(widths);
+    if (total === room) return [...widths];
+    const limits = limitsFor(room).map((limit, index) => Math.min(limit, widths[index]));
+    const held = new Set();
+    let exact = [];
+    for (;;) {
+      const free = all.filter(index => !held.has(index));
+      if (!free.length) { exact = limits.map(limit => limit * room / sum(limits)); break; }
+      const factor = (room - sum([...held].map(index => limits[index]))) / sum(free.map(index => widths[index]));
+      exact = widths.map((width, index) => held.has(index) ? limits[index] : width * factor);
+      const under = free.filter(index => exact[index] < limits[index]);
+      if (!under.length) break;
+      under.forEach(index => held.add(index));
+    }
+    const whole = exact.map(Math.floor);
+    const byFraction = [...all].sort((a, b) => (exact[b] - whole[b]) - (exact[a] - whole[a]) || a - b);
+    for (let spare = room - sum(whole), n = 0; spare > 0; spare -= 1, n += 1) whole[byFraction[n % byFraction.length]] += 1;
+    return whole;
+  }
+  // The divider to the right of column `index` moves by `delta`. Growing takes room from the next columns,
+  // shrinking gives it to the neighbour on the right; nothing on the other side moves. Always measured
+  // from the starting widths, so moving back returns every column to where it was.
+  function moveDivider(start, index, delta, limits) {
+    const widths = [...start];
+    if (delta > 0) widths[index] += take(widths, all.slice(index + 1), limits, delta);
+    else if (delta < 0) widths[index + 1] += take(widths, all.slice(0, index + 1).reverse(), limits, -delta);
+    return widths;
+  }
+
+  /* ---------------------------------------------------------- text widths */
+  // A hidden copy of the text gives its true width (uppercase, tabular digits and webfont included).
+  const probe = document.createElement("span");
+  probe.setAttribute("aria-hidden", "true");
+  probe.style.cssText = "position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre";
+  function measure(text, style) {
+    for (const property of ["fontFamily", "fontSize", "fontWeight", "fontStyle", "fontVariantNumeric", "letterSpacing", "textTransform"]) probe.style[property] = style[property];
+    probe.textContent = text;
+    return probe.offsetWidth;
+  }
+  const pixels = (...values) => sum(values.map(value => parseFloat(value) || 0));
+  // On a computer priority, status and failure are drawn over the field with friendlier text.
+  function drawnLabel(cell) {
+    const style = getComputedStyle(cell, "::after");
+    const text = /^"(.*)"$/.exec(style.content)?.[1];
+    return text ? { text, style } : null;
+  }
+  function textWidth(index, asDrawn) {
+    let widest = 0;
+    document.body.append(probe);
+    for (const row of table.tBodies[0]?.rows || []) {
+      const cell = row.cells[index + 1];
+      const field = cell?.querySelector("input, textarea");
+      if (!field?.value || !field.offsetWidth) continue;
+      const style = getComputedStyle(field);
+      const cellStyle = getComputedStyle(cell);
+      const label = asDrawn && drawnLabel(cell);
+      const chrome = pixels(cellStyle.paddingLeft, cellStyle.paddingRight, style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth);
+      widest = Math.max(widest, Math.ceil(measure(label ? label.text : field.value, label ? label.style : style) + chrome) + 4);
+    }
+    probe.remove();
+    return widest;
+  }
+
+  /* --------------------------------------------------------------- render */
+  // For whoever never adjusted a column: widths follow the content.
+  function automatic(room) {
+    const rendered = columns.map(column => column.width);
+    const need = columns.map(column => column.comfort);
+    for (const index of [2, 3, 4, 5]) {
+      need[index] = Math.min(320, Math.max(need[index], textWidth(index)));
+      rendered[index] = Math.max(rendered[index], need[index]);
+    }
+    let excess = sum(rendered) - room;
+    excess -= take(rendered, [7, 0, 5, 1, 6, 3, 2, 4], need, Math.max(0, excess));
+    // Narrow windows: every column gives way in proportion to what it has above each limit.
+    for (const limits of [...["comfort", "min", "floor"].map(name => columns.map(column => column[name])), all.map(() => 0)]) {
+      if (excess <= 0) break;
+      const slack = rendered.map((width, index) => Math.max(0, width - limits[index]));
+      const share = Math.min(1, excess / (sum(slack) || 1));
+      slack.forEach((value, index) => { rendered[index] -= value * share; });
+      excess -= sum(slack) * share;
+    }
+    const whole = rendered.map(Math.floor);
+    const spare = Math.max(0, room - sum(whole));
+    // Spare width goes mostly to the columns people read (failure and technician).
+    if (spare > columns.length) {
+      whole[3] += Math.floor(spare * .32);
+      whole[5] += Math.floor(spare * .45);
+    }
+    whole[last] += Math.max(0, room - sum(whole));
+    return whole;
+  }
+  function apply(widths) {
+    const changed = all.filter(index => widths[index] !== current[index]);
+    current = widths;
+    const tools = toolsWidth();
+    toolsCol.style.width = `${tools}px`;
+    table.style.width = `${sum(widths) + tools}px`;
+    if (!changed.length) return;
+    changed.forEach(index => { cols[index].style.width = `${widths[index]}px`; });
+    const limits = limitsFor(sum(widths));
+    handles.forEach((handle, index) => {
+      const slack = sum(all.slice(index + 1).map(other => Math.max(0, widths[other] - limits[other])));
+      handle.setAttribute("aria-valuemin", String(Math.min(limits[index], widths[index])));
+      handle.setAttribute("aria-valuemax", String(widths[index] + slack));
+      handle.setAttribute("aria-valuenow", String(widths[index]));
+      handle.setAttribute("aria-valuetext", `${widths[index]} pixels`);
+    });
+    // Wrapped text needs its height again when its column changes.
+    window.reportDashboard?.fitRows(changed.map(index => index + 1));
+  }
+  // On a computer the table is always exactly as wide as its sheet: it never scrolls sideways.
+  // Phones and paper have their own fixed layout in CSS.
+  function render() {
+    if (!desktop.matches) return;
+    const room = roomNow();
+    if (room <= 0) return;
+    if (drag) {
+      drag.start = fitEnd(drag.start, room);
+      drag.limits = limitsFor(room);
+      return apply(moveDivider(drag.start, drag.index, drag.delta, drag.limits));
+    }
+    apply(chosen ? fitEnd(scale(chosen, room + scrollbarNow()), room) : automatic(room));
+  }
+  function choose() {
+    // Kept as if the page had no scrollbar, so the choice does not depend on how many rows there are.
+    chosen = [...current];
+    chosen[last] += scrollbarNow();
+    persist();
+  }
+  function step(index, delta) {
+    const next = moveDivider(current, index, delta, limitsFor(sum(current)));
+    if (next.every((width, other) => width === current[other])) return;
+    apply(next);
+    choose();
+  }
+  // Double click and Home: as wide as the longest value of the column.
+  function fitContent(index) {
+    if (!current.length) return;
+    const { key } = columns[index];
+    const cap = key === "priority" || key === "status" ? 152 : 480;
+    const width = Math.max(limitsFor(sum(current))[index], Math.min(cap, textWidth(index, true)));
+    step(index, width - current[index]);
+  }
+
+  /* -------------------------------------------------------------- headers */
+  const handles = [];
   columns.forEach((column, index) => {
-    const header = table.tHead.rows[0].cells[index + 1];
+    const header = headers[index + 1];
     const target = header.querySelector(".sort-button") || header;
     const label = document.createElement("span");
     label.className = "column-label";
-    // Existing heading text is retained verbatim; only the icon is added.
+    // Existing heading text is retained verbatim; only its wrapper is added.
     const text = [...target.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
     const caption = document.createElement("span");
     caption.textContent = text?.textContent || "";
     text?.remove();
-    label.innerHTML = `<svg class="column-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${column.icon}</svg>`;
     label.prepend(caption);
     target.prepend(label);
+    // The last column ends at the edge of the sheet: there is nothing to move there.
+    if (index === last) return;
     const handle = document.createElement("span");
     handle.className = "column-resizer";
     handle.tabIndex = 0;
     handle.setAttribute("role", "separator");
     handle.setAttribute("aria-orientation", "vertical");
     handle.setAttribute("aria-label", `Largura da coluna ${column.label}`);
-    handle.setAttribute("aria-valuemin", String(column.min));
-    handle.setAttribute("aria-valuemax", "720");
     handle.setAttribute("aria-controls", "attendance-table");
-    handle.title = "Arraste para ajustar • Duplo clique para restaurar";
+    handle.title = "Arraste para ajustar • Duplo clique para ajustar ao conteúdo";
     handle.addEventListener("click", (event) => event.stopPropagation());
+    // Keeps the focus (and the text being typed) where it is.
+    handle.addEventListener("mousedown", (event) => event.preventDefault());
+    handle.addEventListener("dblclick", (event) => { event.stopPropagation(); fitContent(index); });
     handle.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      event.preventDefault();
+      if (event.button !== 0 || drag || !current.length) return;
       event.stopPropagation();
-      hideSuggestions();
-      drag = { index, x: event.clientX, width: header.getBoundingClientRect().width, original: widths[index], preference: saved[column.key] };
+      window.cellOptions?.close();
+      drag = { index, handle, pointer: event.pointerId, x: event.clientX, delta: 0, start: [...current], original: [...current], limits: limitsFor(sum(current)) };
       handle.setPointerCapture(event.pointerId);
       handle.classList.add("is-resizing");
       document.body.classList.add("resizing-columns");
+      window.addEventListener("keydown", cancelOnEscape, true);
+      drawGuide();
     });
     handle.addEventListener("pointermove", (event) => {
-      if (drag?.index === index) resize(index, drag.width + event.clientX - drag.x);
+      if (drag?.pointer !== event.pointerId) return;
+      // The button was released where the browser could not tell us.
+      if (!(event.buttons & 1)) return finish(true);
+      drag.delta = Math.round(event.clientX - drag.x);
+      apply(moveDivider(drag.start, drag.index, drag.delta, drag.limits));
+      drawGuide();
     });
-    const finish = (event) => {
-      if (drag?.index !== index) return;
-      if (event.type === "pointercancel") {
-        widths[index] = drag.original;
-        if (drag.preference === undefined) delete saved[column.key];
-        else saved[column.key] = drag.preference;
-        renderWidths();
-      }
-      drag = null;
-      handle.classList.remove("is-resizing");
-      document.body.classList.remove("resizing-columns");
-      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
-      persist();
-    };
-    handle.addEventListener("pointerup", finish);
-    handle.addEventListener("pointercancel", finish);
-    handle.addEventListener("lostpointercapture", finish);
-    const reset = () => { delete saved[column.key]; widths[index] = column.width; renderWidths(); persist(); };
-    handle.addEventListener("dblclick", reset);
+    const released = (event) => { if (drag?.pointer === event.pointerId) finish(event.type !== "pointercancel"); };
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) handle.addEventListener(type, released);
     handle.addEventListener("keydown", (event) => {
-      if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) return;
+      if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
-      if (event.key === "Home") return reset();
-      resize(index, header.getBoundingClientRect().width + (event.key === "ArrowRight" ? 1 : -1) * (event.shiftKey ? 24 : 8));
-      persist();
+      if (drag || !current.length) return;
+      if (event.key === "Home") return fitContent(index);
+      step(index, (event.key === "ArrowRight" ? 1 : -1) * (event.shiftKey ? 24 : 8));
     });
     handles.push(handle);
     header.append(handle);
   });
-  function hideSuggestions() { window.cellOptions?.close(); }
-  renderWidths();
-  new ResizeObserver(() => { if (!drag) renderWidths(); }).observe(wrapper);
+  // The line of the divider goes down to the last row while it is dragged.
+  function drawGuide() {
+    const bottom = table.tBodies[0].getBoundingClientRect().bottom;
+    drag.handle.style.setProperty("--guia", `${Math.max(0, Math.round(bottom - headers[drag.index + 1].getBoundingClientRect().bottom))}px`);
+  }
+  function cancelOnEscape(event) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    finish(false);
+  }
+  function finish(keep) {
+    const { handle, pointer, original } = drag;
+    drag = null;
+    handle.classList.remove("is-resizing");
+    handle.style.removeProperty("--guia");
+    document.body.classList.remove("resizing-columns");
+    window.removeEventListener("keydown", cancelOnEscape, true);
+    if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
+    if (!keep) return apply(fitEnd(original, roomNow()));
+    if (current.some((width, index) => width !== original[index])) choose();
+  }
+
+  restoreButton?.addEventListener("click", () => {
+    chosen = null;
+    persist();
+    render();
+    // The button leaves the screen: the keyboard continues from the first heading.
+    headers[1].querySelector(".sort-button")?.focus({ preventScroll: true });
+  });
+
+  // A value that does not fit shows in full in the tooltip.
+  wrapper.addEventListener("pointerover", (event) => {
+    const cell = event.target.closest?.("#records td");
+    const field = cell?.querySelector(".cell-input");
+    if (!field || cell.contains(event.relatedTarget)) return;
+    const label = drawnLabel(cell);
+    let cut = field.scrollWidth > field.clientWidth + 1;
+    if (label) {
+      document.body.append(probe);
+      cut = measure(label.text, label.style) > pixels(label.style.width) + 1;
+      probe.remove();
+    }
+    if (cut && desktop.matches) cell.title = label?.text || field.value;
+    else cell.removeAttribute("title");
+  });
+
+  if (restoreButton) restoreButton.hidden = !chosen;
+  render();
+  new ResizeObserver(render).observe(wrapper);
+  desktop.addEventListener("change", render);
+  // Rows are redrawn when the region changes; the webfont changes text widths once it loads.
+  if (table.tBodies[0]) new MutationObserver(() => { if (!drag) render(); }).observe(table.tBodies[0], { childList: true });
+  document.fonts?.ready.then(() => { if (!drag) render(); });
 })();

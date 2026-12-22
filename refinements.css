@@ -1,5 +1,5 @@
-/* Focused refinements for the full-width operational report. */
-body { overflow-x: hidden; }
+
+@media screen and (max-width:767px), screen and (max-width:1023px) and (pointer:coarse), print {/* Focused refinements for the full-width operational report. */
 .app-shell {
   width: 100%;
   min-height: 100vh;
@@ -26,6 +26,7 @@ body { overflow-x: hidden; }
   vertical-align: middle;
 }
 #attendance-table th, #attendance-table td { min-width: 0; white-space: normal; }
+}
 .sort-button {
   position: relative;
   display: flex;
@@ -58,6 +59,8 @@ body { overflow-x: hidden; }
 .sort-button:hover .sort-icon, .sort-button:focus-visible .sort-icon { opacity: 1; }
 .sort-icon svg { width: 12px; }
 .column-resizer { position: absolute; top: 0; right: -5px; bottom: 0; z-index: 2; width: 10px; cursor: col-resize; touch-action: none; }
+/* The last handle stays inside the table so it cannot create horizontal scroll. */
+#attendance-table th:last-child .column-resizer { right: 0; }
 .column-resizer::after { position: absolute; top: 12px; bottom: 12px; left: 4px; width: 1px; background: #cbd4d8; content: ""; opacity: 0; }
 #attendance-table th:hover .column-resizer::after,
 .column-resizer:focus-visible::after, .column-resizer.is-resizing::after { opacity: 1; }
@@ -83,6 +86,7 @@ body { overflow-x: hidden; }
   appearance: auto;
   -webkit-appearance: auto;
 }
+@media screen and (max-width:767px), screen and (max-width:1023px) and (pointer:coarse), print {
 
 .add-line-button {
   display: inline-grid;
@@ -107,6 +111,7 @@ body { overflow-x: hidden; }
 
 @media (max-width: 1050px) {
   .app-shell { width: 100%; margin: 0; }
+}
 }
 
 /* A compact report masthead keeps the operational rows in the foreground. */
@@ -140,11 +145,15 @@ body { overflow-x: hidden; }
 .export-icon:focus-visible { outline: 2px solid #1769c2; outline-offset: 2px; }
 .shift-datetime { display: flex; align-items: center; gap: 6px; color: #647078; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .shift-datetime svg { width: 15px; height: 15px; color: #87939a; }
+@media screen and (max-width:767px), screen and (max-width:1023px) and (pointer:coarse), print {
 .toolbar { min-height: 0; margin: 0 24px; padding: 0; border: 0; justify-content: flex-end; }
+}
 .sync-state { max-width: min(100%, 680px); margin: 0; padding: 5px 9px; border: 1px solid #dce7df; border-radius: 999px; color: #3d6b50; background: #f3f8f4; font-size: 10px; line-height: 1.35; text-align: right; }
 .sync-state[data-sync="error"] { border-color: #efd4c4; color: #8c472a; background: #fff7f1; }
 .sync-state[data-sync="neutral"] { border-color: #e0e5e7; color: #66737a; background: #f7f9fa; }
+@media screen and (max-width:767px), screen and (max-width:1023px) and (pointer:coarse), print {
 .report { padding: 0 24px 24px; }
+}
 .sort-summary { color: #435158; font-size: 12px; }
 .sort-summary:empty { display: none; }
 .sort-summary:not(:empty) { padding: 6px 0 12px; }
@@ -179,13 +188,15 @@ body { overflow-x: hidden; }
 @keyframes option-menu-arrive { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes option-menu-arrive-up { from { opacity: 0; transform: translateY(4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (max-width: 640px) { .cell-option { min-height: 40px; padding: 7px 9px; font-size: 12px; } }
-@media (prefers-reduced-motion: reduce) { .cell-options.is-opening, .popover-menu[open] .menu-panel { animation: none; } .menu-select-chevron, .supervisor-profile .profile-chevron { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cell-options.is-opening { animation: none; } .menu-select-chevron, .supervisor-profile .profile-chevron { transition: none; } }
+@media screen and (max-width:767px), screen and (max-width:1023px) and (pointer:coarse), print {
 @media (max-width: 1200px) and (min-width: 641px) {
   .topbar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; }
   .brand { grid-column: 1; grid-row: 1; }
   .topbar-spacer { grid-column: 2; grid-row: 1; }
   .shift-meta { grid-column: 3; grid-row: 1; }
   .header-search { grid-column: 1 / -1; grid-row: 2; width: min(430px, 100%); }
+}
 }
 @media (max-width: 640px) {
   .topbar { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; padding: 10px 16px; gap: 8px; }

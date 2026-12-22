@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'">
+<title>Modo local: exportar e conferir</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 24px; color: #111827; background: #fff; }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+  th, td { border: 1px solid #d1d5db; padding: 4px 8px; text-align: left; vertical-align: top; white-space: pre-wrap; }
+  tr[data-tipo="digitado"], tr[data-tipo="exemplo alterado"] { background: #fef3c7; }
+  tr[data-tipo^="exemplo (igual"], tr[data-tipo="linha vazia"] { color: #6b7280; }
+  button, label { margin: 0 12px 8px 0; }
+  #resumo { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Modo local: exportar e conferir</h1>
+<p>Esta página só <b>lê</b> o que está guardado neste navegador, neste endereço. Ela não grava nada, nem aqui nem no banco.</p>
+<p>Endereço lido: <code id="origem"></code>. Se você preencheu em outro endereço (por exemplo <code>localhost</code> em vez de <code>127.0.0.1</code>) ou em outro navegador, abra esta página lá.</p>
+<p>
+  <button id="baixar" disabled>Baixar arquivo</button>
+  <label>Conferir um arquivo já baixado: <input id="arquivo" type="file" accept=".json"></label>
+  <label><input id="todas" type="checkbox"> mostrar também exemplos sem mudança e linhas vazias</label>
+</p>
+<p id="resumo">Lendo…</p>
+<table>
+  <thead><tr><th>Tipo</th><th>Regional</th><th>Linha</th><th>Estação</th><th>Prioridade</th><th>Qtd.</th><th>Técnico</th><th>Base</th><th>Falha</th><th>Status</th><th>Observação</th><th>Mudou no exemplo</th></tr></thead>
+  <tbody id="linhas"></tbody>
+</table>
+<script>
+(() => {
+  const REGIONS = ['METRO', 'BH', 'OESTE', 'NORTE/LESTE', 'SUL', 'ZONA DA MATA'];
+  const FIELDS = ['site', 'priority', 'quantity', 'technician', 'base', 'failure', 'status', 'notes'];
+  const LABELS = { site: 'estação', priority: 'prioridade', quantity: 'quantidade', technician: 'técnico', base: 'base', failure: 'falha', status: 'status', notes: 'observação' };
+  const DEMO_ID = /^[1-6]0000000-0000-4000-8000-/; // ids dos exemplos do dev-server
+  const keyFor = region => (region === 'METRO' ? 'atendimentos.grid.v5' : `atendimentos.grid.v5.${region}`);
+  const clean = value => String(value ?? '').replace(/\r\n/g, '\n').trim();
+  const $ = id => document.getElementById(id);
+  let report = null;
+
+  async function examples(region) {
+    try {
+      const response = await fetch(`/api/report?region=${encodeURIComponent(region)}`, { cache: 'no-store' });
+      const data = await response.json();
+      return Array.isArray(data.rows) ? new Map(data.rows.map(row => [row.id, row])) : null;
+    } catch { return null; }
+  }
+
+  function classify(row, seed) {
+    if (DEMO_ID.test(row.id || '')) {
+      const original = seed?.get(row.id);
+      if (!original) return { tipo: 'exemplo (confira: sem original para comparar)', mudou: [] };
+      const mudou = FIELDS.filter(field => clean(row[field]) !== clean(original[field]));
+      return { tipo: mudou.length ? 'exemplo alterado' : 'exemplo (igual ao original)', mudou };
+    }
+    return { tipo: FIELDS.some(field => clean(row[field])) ? 'digitado' : 'linha vazia', mudou: [] };
+  }
+
+  async function readBrowser() {
+    const out = { ferramenta: 'tempest-modo-local', origem: location.origin, exportado_em: new Date().toISOString(), chaves: {}, linhas: [], avisos: [] };
+    for (const region of REGIONS) {
+      const key = keyFor(region);
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      out.chaves[key] = raw;
+      let rows;
+      try { rows = JSON.parse(raw); if (!Array.isArray(rows)) throw new Error(); }
+      catch { out.avisos.push(`${key}: conteúdo ilegível (vai no arquivo do jeito que está).`); continue; }
+      const seed = await examples(region);
+      if (!seed) out.avisos.push(`${region}: não consegui ler os exemplos originais; confira as linhas de exemplo uma a uma.`);
+      rows.forEach((row, index) => out.linhas.push({ regional: region, linha: index + 1, id: row.id || '', ...Object.fromEntries(FIELDS.map(field => [field, row[field] ?? ''])), ...classify(row, seed) }));
+      const missing = seed ? [...seed.keys()].filter(id => !rows.some(row => row.id === id)).length : 0;
+      if (missing) out.avisos.push(`${region}: ${missing} linha(s) de exemplo não estão mais na lista (foram removidas).`);
+    }
+    return out;
+  }
+
+  function render() {
+    const body = $('linhas');
+    body.replaceChildren();
+    const all = $('todas').checked;
+    const count = {};
+    for (const line of report.linhas) {
+      count[line.tipo] = (count[line.tipo] || 0) + 1;
+      if (!all && (line.tipo === 'exemplo (igual ao original)' || line.tipo === 'linha vazia')) continue;
+      const tr = document.createElement('tr');
+      tr.dataset.tipo = line.tipo;
+      for (const value of [line.tipo, line.regional, line.linha, ...FIELDS.map(field => line[field]), (line.mudou || []).map(field => LABELS[field] || field).join(', ')]) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.append(td);
+      }
+      body.append(tr);
+    }
+    const total = Object.entries(count).map(([tipo, n]) => `${n} ${tipo}`).join(' · ');
+    $('resumo').textContent = [total || 'Nada preenchido em modo local neste navegador e endereço.', ...report.avisos].join(' | ');
+  }
+
+  $('origem').textContent = location.origin;
+  $('todas').addEventListener('change', () => report && render());
+  $('arquivo').addEventListener('change', async event => {
+    try {
+      const data = JSON.parse(await event.target.files[0].text());
+      if (data.ferramenta !== 'tempest-modo-local' || !Array.isArray(data.linhas)) throw new Error();
+      report = { avisos: [], ...data };
+      render();
+    } catch { $('resumo').textContent = 'Este arquivo não é uma exportação do modo local.'; }
+  });
+  $('baixar').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+    link.download = `tempest-modo-local-${report.exportado_em.slice(0, 19).replace(/[:T]/g, '-')}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+  readBrowser().then(result => {
+    report = result;
+    $('baixar').disabled = !Object.keys(result.chaves).length;
+    render();
+  });
+})();
+</script>
+</body>
+</html>

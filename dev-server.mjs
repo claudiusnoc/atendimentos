@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -45,6 +45,9 @@ const BLOCKED_TOP_SEGMENTS = new Set([
   'dist',
   'components',
   'lib',
+  'tmp',
+  'work',
+  '__pycache__',
 ]);
 
 const BLOCKED_FILES = new Set([
@@ -60,12 +63,51 @@ const BLOCKED_FILES = new Set([
   'tsconfig.json',
   'vercel.json',
   'components.json',
-  'README.md',
+  'readme.md',
 ]);
 
-const DEMO_TIMESTAMP = '2026-12-17T12:00:00.000Z';
+const ROOT_REAL = await realpath(ROOT_DIR);
 
-// Massa realista de demonstração cobrindo todas as prioridades e todos os status.
+// O Windows aceita várias grafias para o mesmo arquivo (maiúsculas, nome curto 8.3,
+// barra invertida, "::$DATA"). Por isso o bloqueio vale para o caminho real no disco.
+function isPublicFile(realFilePath) {
+  const relative = path.relative(ROOT_REAL, realFilePath);
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return false;
+  const segments = relative.toLowerCase().split(path.sep);
+  if (segments.some((segment) => segment.startsWith('.'))) return false;
+  if (BLOCKED_TOP_SEGMENTS.has(segments[0])) return false;
+  if (segments.some((segment) => segment.startsWith('dev-data'))) return false;
+  return !(segments.length === 1 && BLOCKED_FILES.has(segments[0]));
+}
+
+const VALID_REGIONS = ['BH', 'METRO', 'OESTE', 'NORTE/LESTE', 'SUL', 'ZONA DA MATA'];
+
+const REGION_DEFAULT_CLUSTER = {
+  BH: 'BH',
+  METRO: 'METROPOLITANO',
+  OESTE: 'OESTE',
+  'NORTE/LESTE': 'NORTE',
+  SUL: 'SUL',
+  'ZONA DA MATA': 'ZONA DA MATA',
+};
+
+const DEMO_SITE_CLUSTERS = {
+  MGGVD01: 'LESTE',
+  MGMNH05: 'LESTE',
+  MGALM01: 'LESTE',
+  MGCAP01: 'LESTE',
+  MGCFB03: 'LESTE',
+  CTJODY: 'LESTE',
+  MGMCL08: 'NORTE',
+  MGJNB02: 'NORTE',
+  MGMCL11: 'NORTE',
+  MGPTH80: 'NORTE',
+  MGBOC01: 'NORTE',
+};
+
+const DEMO_TIMESTAMP = '2026-12-22T12:00:00.000Z';
+
+// Massa realista de demonstração cobrindo as 6 regionais, prioridades e todos os 11 status operacionais.
 const DEMO_REPORTS = {
   METRO: [
     {
@@ -75,7 +117,7 @@ const DEMO_REPORTS = {
       site: 'MGABT01',
       priority: 'NÍVEL 0',
       quantity: '14',
-      technician: 'SIDNEY',
+      technician: 'SIDNEY VIGLIONE',
       base: 'DIV',
       failure: 'FALHA DE AC',
       status: 'GMG ACOPLADO',
@@ -88,8 +130,8 @@ const DEMO_REPORTS = {
       region: 'METRO',
       site: 'MGCLF01',
       priority: 'NÍVEL 1',
-      quantity: '9',
-      technician: 'ROBERTO',
+      quantity: '22 + GPON',
+      technician: 'FERNANDO DE PAULA',
       base: 'CLF',
       failure: 'BATERIA EM DESCARGA',
       status: 'EM DESLOCAMENTO',
@@ -103,10 +145,10 @@ const DEMO_REPORTS = {
       site: 'MGACA01',
       priority: 'NÍVEL 2',
       quantity: '6',
-      technician: 'LAERCIO',
+      technician: 'LAERCIO DE MOURA',
       base: 'PNV',
       failure: 'FALHA NO GMG',
-      status: 'ACIONADO',
+      status: 'NO SITE',
       notes: '',
       updated_at: DEMO_TIMESTAMP,
     },
@@ -117,7 +159,7 @@ const DEMO_REPORTS = {
       site: 'MGCAE01',
       priority: 'NÍVEL 3',
       quantity: '4',
-      technician: 'CRISTOVAM',
+      technician: 'CRISTOVAM GOMES',
       base: 'ITB',
       failure: 'FALHA DE DISJUNTOR',
       status: 'MONITORANDO',
@@ -131,10 +173,10 @@ const DEMO_REPORTS = {
       site: 'MGBLD01',
       priority: 'NÍVEL 4',
       quantity: '2',
-      technician: 'JULIANO',
+      technician: 'JULIANO LEITE',
       base: 'SLG',
       failure: 'ALTA TEMPERATURA',
-      status: 'INDISP. TÉCNICA',
+      status: 'AGUARD. CONCESS.',
       notes: '',
       updated_at: DEMO_TIMESTAMP,
     },
@@ -144,11 +186,11 @@ const DEMO_REPORTS = {
       region: 'METRO',
       site: 'MGARC01',
       priority: 'NÍVEL 5',
-      quantity: '1',
-      technician: 'CLEYTON',
+      quantity: '4',
+      technician: 'ANDERSON DOS REIS',
       base: 'LGP',
       failure: 'BAIXO NÍVEL COMBUSTÍVEL',
-      status: 'SEM ACESSO',
+      status: 'AGUARD. ACESSO',
       notes: '',
       updated_at: DEMO_TIMESTAMP,
     },
@@ -159,10 +201,10 @@ const DEMO_REPORTS = {
       site: 'MGBRC01',
       priority: 'EM IMPLANTAÇÃO',
       quantity: '0',
-      technician: 'WASHINGTON',
+      technician: 'WASHINGTON RODRIGO',
       base: 'JML',
       failure: 'FALHA INVERSOR',
-      status: 'MONITORANDO',
+      status: 'INDISP. TÉCNICA',
       notes: '',
       updated_at: DEMO_TIMESTAMP,
     },
@@ -170,13 +212,27 @@ const DEMO_REPORTS = {
       id: '10000000-0000-4000-8000-000000000108',
       ordem: 8,
       region: 'METRO',
+      site: 'MGCLF02',
+      priority: 'NÍVEL 2',
+      quantity: '5',
+      technician: 'ROBERTO CESAR',
+      base: 'CLF',
+      failure: 'RET NÃO URGENTE',
+      status: 'AGUARD. APOIO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '10000000-0000-4000-8000-000000000109',
+      ordem: 9,
+      region: 'METRO',
       site: 'MGCMD01',
       priority: 'NÍVEL 1',
       quantity: '7',
-      technician: 'TAUÃ',
+      technician: 'TAUÃ JESUS',
       base: 'SER',
       failure: 'GMG OPERANDO',
-      status: 'GMG ACOPLADO',
+      status: 'NORMALIZADO',
       notes: '',
       updated_at: DEMO_TIMESTAMP,
     },
@@ -188,8 +244,8 @@ const DEMO_REPORTS = {
       region: 'BH',
       site: 'MGBEL01',
       priority: 'NÍVEL 0',
-      quantity: '18',
-      technician: 'DAVIDSON',
+      quantity: '1 + GPON',
+      technician: 'DAVIDSON MAGALHAES',
       base: 'GBH',
       failure: 'FALHA DE AC',
       status: 'GMG ACOPLADO',
@@ -203,10 +259,10 @@ const DEMO_REPORTS = {
       site: 'MGBET01',
       priority: 'NÍVEL 1',
       quantity: '11',
-      technician: 'LUIZ',
+      technician: 'LUIZ FERNANDO',
       base: 'GBH',
       failure: 'BATERIA EM DESCARGA',
-      status: 'EM DESLOCAMENTO',
+      status: 'NO SITE',
       notes: '',
       updated_at: DEMO_TIMESTAMP,
     },
@@ -217,7 +273,7 @@ const DEMO_REPORTS = {
       site: 'MGCEN01',
       priority: 'NÍVEL 2',
       quantity: '7',
-      technician: 'CARLOS',
+      technician: 'CARLOS ALBERTO',
       base: 'GBH',
       failure: 'ALTA TEMPERATURA',
       status: 'ACIONADO',
@@ -231,10 +287,10 @@ const DEMO_REPORTS = {
       site: 'MGBRT01',
       priority: 'NÍVEL 3',
       quantity: '5',
-      technician: 'ALEXSSON',
+      technician: 'ALEXSSON PEREIRA',
       base: 'GBH',
       failure: 'FALHA DE DISJUNTOR',
-      status: 'MONITORANDO',
+      status: 'AGUARD. CONCESS.',
       notes: '',
       updated_at: DEMO_TIMESTAMP,
     },
@@ -245,7 +301,7 @@ const DEMO_REPORTS = {
       site: 'MGCJA02',
       priority: 'NÍVEL 4',
       quantity: '3',
-      technician: 'EDUARDO',
+      technician: 'EDUARDO PAULINO',
       base: 'GBH',
       failure: 'INOPERANTE',
       status: 'INDISP. TÉCNICA',
@@ -259,7 +315,7 @@ const DEMO_REPORTS = {
       site: 'MGBAR01',
       priority: 'NÍVEL 5',
       quantity: '1',
-      technician: 'THIAGO',
+      technician: 'THIAGO JUNIOR',
       base: 'GBH',
       failure: 'RET URGENTE',
       status: 'SEM ACESSO',
@@ -267,27 +323,293 @@ const DEMO_REPORTS = {
       updated_at: DEMO_TIMESTAMP,
     },
   ],
+  OESTE: [
+    {
+      id: '30000000-0000-4000-8000-000000000301',
+      ordem: 1,
+      region: 'OESTE',
+      site: 'MGARG01',
+      priority: 'NÍVEL 0',
+      quantity: '1 + GPON - ANEL 100G',
+      technician: 'JOÃO PEDRO',
+      base: 'ULA',
+      failure: 'FALHA DE AC',
+      status: 'GMG ACOPLADO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '30000000-0000-4000-8000-000000000302',
+      ordem: 2,
+      region: 'OESTE',
+      site: 'MGARX02',
+      priority: 'NÍVEL 1',
+      quantity: '1 + GPON - ANEL 10 / 100G',
+      technician: 'MAYKON EDUARDO',
+      base: 'ARX',
+      failure: 'BATERIA EM DESCARGA',
+      status: 'NO SITE',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '30000000-0000-4000-8000-000000000303',
+      ordem: 3,
+      region: 'OESTE',
+      site: 'MGUNA02',
+      priority: 'NÍVEL 2',
+      quantity: '15 - 4 Municípios',
+      technician: 'KAINA DE PAULA',
+      base: 'UNA',
+      failure: 'FALHA NO GMG',
+      status: 'AGUARD. CONCESS.',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '30000000-0000-4000-8000-000000000304',
+      ordem: 4,
+      region: 'OESTE',
+      site: 'MGURA05',
+      priority: 'NÍVEL 3',
+      quantity: '1 + GPON + ANEL 10G',
+      technician: 'PATRICK MOREIRA',
+      base: 'URA',
+      failure: 'ALTA TEMPERATURA',
+      status: 'AGUARD. APOIO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+  ],
+  'NORTE/LESTE': [
+    {
+      id: '40000000-0000-4000-8000-000000000401',
+      ordem: 1,
+      region: 'NORTE/LESTE',
+      site: 'MGMCL08',
+      priority: 'NÍVEL 0',
+      quantity: 'GPON',
+      technician: 'MOISES LOPES',
+      base: 'MCL',
+      failure: 'FALHA DE AC',
+      status: 'NO SITE',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '40000000-0000-4000-8000-000000000402',
+      ordem: 2,
+      region: 'NORTE/LESTE',
+      site: 'MGGVD01',
+      priority: 'NÍVEL 1',
+      quantity: '1 + GPON',
+      technician: 'KEVIN RODRIGUES',
+      base: 'GVD',
+      failure: 'FALHA DE DISJUNTOR',
+      status: 'EM DESLOCAMENTO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '40000000-0000-4000-8000-000000000403',
+      ordem: 3,
+      region: 'NORTE/LESTE',
+      site: 'MGMNH05',
+      priority: 'NÍVEL 2',
+      quantity: '1 + GPON',
+      technician: 'AYRTON DE FREITAS',
+      base: 'MNH',
+      failure: 'BAIXO NÍVEL COMBUSTÍVEL',
+      status: 'AGUARD. ACESSO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '40000000-0000-4000-8000-000000000404',
+      ordem: 4,
+      region: 'NORTE/LESTE',
+      site: 'MGJNB02',
+      priority: 'NÍVEL 3',
+      quantity: '15',
+      technician: 'REINALDO BATISTA',
+      base: 'JNB',
+      failure: 'GMG OPERANDO',
+      status: 'NORMALIZADO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+  ],
+  SUL: [
+    {
+      id: '50000000-0000-4000-8000-000000000501',
+      ordem: 1,
+      region: 'SUL',
+      site: 'BTVGADTC',
+      priority: 'NÍVEL 0',
+      quantity: 'HEADEND + GPON',
+      technician: 'LUIZ EDUARDO',
+      base: 'VAR',
+      failure: 'FALHA DE AC',
+      status: 'GMG ACOPLADO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '50000000-0000-4000-8000-000000000502',
+      ordem: 2,
+      region: 'SUL',
+      site: 'MGLAV01',
+      priority: 'NÍVEL 1',
+      quantity: '6 + GPON + LOCALIDADE',
+      technician: 'ADENIR NEVES',
+      base: 'LAV',
+      failure: 'BATERIA EM DESCARGA',
+      status: 'AGUARD. CONCESS.',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '50000000-0000-4000-8000-000000000503',
+      ordem: 3,
+      region: 'SUL',
+      site: 'MGPOA02',
+      priority: 'NÍVEL 2',
+      quantity: '41 + ROTA TX GPON',
+      technician: 'ELTON FARIA',
+      base: 'POA',
+      failure: 'FALHA INVERSOR',
+      status: 'AGUARD. APOIO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '50000000-0000-4000-8000-000000000504',
+      ordem: 4,
+      region: 'SUL',
+      site: 'MGADD03',
+      priority: 'NÍVEL 5',
+      quantity: '1',
+      technician: 'RONALDO DA SILVA',
+      base: 'PCD',
+      failure: 'RET URGENTE',
+      status: 'SEM ACESSO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+  ],
+  'ZONA DA MATA': [
+    {
+      id: '60000000-0000-4000-8000-000000000601',
+      ordem: 1,
+      region: 'ZONA DA MATA',
+      site: 'MGBBC02',
+      priority: 'NÍVEL 0',
+      quantity: 'ESTAÇÃO DIAMANTE + ANEL 10 GIGA',
+      technician: 'JUNIO ARAUJO',
+      base: 'BBC',
+      failure: 'FALHA DE AC',
+      status: 'NO SITE',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '60000000-0000-4000-8000-000000000602',
+      ordem: 2,
+      region: 'ZONA DA MATA',
+      site: 'JFAPJK',
+      priority: 'NÍVEL 1',
+      quantity: '1 + GPON',
+      technician: 'LUCAS TAVARES',
+      base: 'JZF',
+      failure: 'ALTA TEMPERATURA',
+      status: 'MONITORANDO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '60000000-0000-4000-8000-000000000603',
+      ordem: 3,
+      region: 'ZONA DA MATA',
+      site: 'MGCRG04',
+      priority: 'NÍVEL 2',
+      quantity: '1 + GPON',
+      technician: 'JOSUE DOS SANTOS',
+      base: 'MUR',
+      failure: 'FALHA NO GMG',
+      status: 'AGUARD. ACESSO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+    {
+      id: '60000000-0000-4000-8000-000000000604',
+      ordem: 4,
+      region: 'ZONA DA MATA',
+      site: 'MGUBA04',
+      priority: 'NÍVEL 3',
+      quantity: '22 + ANEL 10 G + GPON',
+      technician: 'DANILO LOPES',
+      base: 'UBA',
+      failure: 'GMG OPERANDO',
+      status: 'NORMALIZADO',
+      notes: '',
+      updated_at: DEMO_TIMESTAMP,
+    },
+  ],
 };
 
 const EXTRA_DEMO_SITES = [
-  { site: 'MGBDP01', priority: 'NÍVEL 2', quantity: '5', base: 'DIV', region: 'METRO' },
-  { site: 'MGCLF02', priority: 'NÍVEL 3', quantity: '3', base: 'CLF', region: 'METRO' },
-  { site: 'MGACA02', priority: 'NÍVEL 4', quantity: '2', base: 'PNV', region: 'METRO' },
-  { site: 'MGCAE02', priority: 'NÍVEL 1', quantity: '8', base: 'ITB', region: 'METRO' },
-  { site: 'MGBLD02', priority: 'NÍVEL 5', quantity: '1', base: 'SLG', region: 'METRO' },
-  { site: 'MGARC02', priority: 'EM IMPLANTAÇÃO', quantity: '0', base: 'LGP', region: 'METRO' },
-  { site: 'MGBEL02', priority: 'NÍVEL 1', quantity: '10', base: 'GBH', region: 'BH' },
-  { site: 'MGBET02', priority: 'NÍVEL 2', quantity: '6', base: 'GBH', region: 'BH' },
-  { site: 'MGCEN02', priority: 'NÍVEL 3', quantity: '4', base: 'GBH', region: 'BH' },
-  { site: 'MGBRM01', priority: 'EM IMPLANTAÇÃO', quantity: '0', base: 'GBH', region: 'BH' },
+  // METRO
+  { site: 'MGBDP01', priority: 'NÍVEL 2', quantity: '8/Localidade', base: 'DIV', region: 'METRO', cluster: 'METROPOLITANO' },
+  { site: 'MGACA02', priority: 'NÍVEL 5', quantity: '1', base: 'PNV', region: 'METRO', cluster: 'METROPOLITANO' },
+  { site: 'MGCAE02', priority: 'NÍVEL 4', quantity: '4/Localidade', base: 'ITB', region: 'METRO', cluster: 'METROPOLITANO' },
+  { site: 'MGBLD02', priority: 'NÍVEL 5', quantity: '1', base: 'SLG', region: 'METRO', cluster: 'METROPOLITANO' },
+  { site: 'MGARC02', priority: 'NÍVEL 5', quantity: '1', base: 'LGP', region: 'METRO', cluster: 'METROPOLITANO' },
+  // BH
+  { site: 'MGBEL02', priority: 'NÍVEL 5', quantity: '1', base: 'GBH', region: 'BH', cluster: 'BH' },
+  { site: 'MGBET02', priority: 'NÍVEL 5', quantity: '1', base: 'GBH', region: 'BH', cluster: 'BH' },
+  { site: 'MGCEN02', priority: 'NÍVEL 5', quantity: '1', base: 'GBH', region: 'BH', cluster: 'BH' },
+  { site: 'MGBRM01', priority: 'NÍVEL 0', quantity: '7 ANEL 10G + LOCALIDADE', base: 'GBH', region: 'BH', cluster: 'BH' },
+  // OESTE
+  { site: 'MGIUA02', priority: 'NÍVEL 0', quantity: '1 + GPON 100G', base: 'IUA', region: 'OESTE', cluster: 'OESTE' },
+  { site: 'MGJPN02', priority: 'NÍVEL 0', quantity: '2 + Fotônico', base: 'JPI', region: 'OESTE', cluster: 'OESTE' },
+  { site: 'MGPMS01', priority: 'NÍVEL 0', quantity: '3 + GPON ANEL 100G', base: 'PMS', region: 'OESTE', cluster: 'OESTE' },
+  { site: 'MGCKD81', priority: 'NÍVEL 2', quantity: '16 - 5 Municípios', base: 'FRU', region: 'OESTE', cluster: 'OESTE' },
+  { site: 'MGULAF7', priority: 'EM IMPLANTAÇÃO', quantity: 'N/A', base: 'ULA', region: 'OESTE', cluster: 'OESTE' },
+  // NORTE/LESTE (clusters NORTE e LESTE)
+  { site: 'MGMCL11', priority: 'NÍVEL 1', quantity: '35', base: 'MCL', region: 'NORTE/LESTE', cluster: 'NORTE' },
+  { site: 'MGPTH80', priority: 'NÍVEL 1', quantity: '18', base: 'JNB', region: 'NORTE/LESTE', cluster: 'NORTE' },
+  { site: 'MGBOC01', priority: 'NÍVEL 4', quantity: '3', base: 'MCL', region: 'NORTE/LESTE', cluster: 'NORTE' },
+  { site: 'MGALM01', priority: 'NÍVEL 2', quantity: '12', base: 'ALM', region: 'NORTE/LESTE', cluster: 'LESTE' },
+  { site: 'MGCAP01', priority: 'NÍVEL 0', quantity: '3 + BACKBONE', base: 'TEO', region: 'NORTE/LESTE', cluster: 'LESTE' },
+  { site: 'MGCFB03', priority: 'NÍVEL 0', quantity: '3 + GPON', base: 'IPG', region: 'NORTE/LESTE', cluster: 'LESTE' },
+  { site: 'CTJODY', priority: 'NÍVEL 0', quantity: 'GPON', base: 'TEO', region: 'NORTE/LESTE', cluster: 'LESTE' },
+  // SUL
+  { site: 'MGPAS01', priority: 'NÍVEL 0', quantity: '34 + LOCALIDADE + GPON', base: 'PSS', region: 'SUL', cluster: 'SUL' },
+  { site: 'MGITJ04', priority: 'NÍVEL 0', quantity: '1 + GPON', base: 'SLR', region: 'SUL', cluster: 'SUL' },
+  { site: 'MGALF99', priority: 'NÍVEL 0', quantity: 'ANEL 10G + GPON', base: 'PCD', region: 'SUL', cluster: 'SUL' },
+  { site: 'MGPOA31', priority: 'EM IMPLANTAÇÃO', quantity: 'N/A', base: 'POA', region: 'SUL', cluster: 'SUL' },
+  { site: 'MGTCO01', priority: 'NÍVEL 0', quantity: '28 + LOCALIDADE + GPON', base: 'VAR', region: 'SUL', cluster: 'SUL' },
+  // ZONA DA MATA
+  { site: 'BCAFSA', priority: 'NÍVEL 0', quantity: 'GPON', base: 'BBC', region: 'ZONA DA MATA', cluster: 'ZONA DA MATA' },
+  { site: 'JFASMS', priority: 'NÍVEL 0', quantity: '1 + GPON', base: 'JZF', region: 'ZONA DA MATA', cluster: 'ZONA DA MATA' },
+  { site: 'MGLPD01', priority: 'NÍVEL 1', quantity: '15 + ANEL 10 G', base: 'LPD', region: 'ZONA DA MATA', cluster: 'ZONA DA MATA' },
+  { site: 'MGEFZ80', priority: 'NÍVEL 1', quantity: '18 + Localidade', base: 'MUR', region: 'ZONA DA MATA', cluster: 'ZONA DA MATA' },
+  { site: 'MGACT01', priority: 'NÍVEL 4', quantity: '2 + Localidade', base: 'BBC', region: 'ZONA DA MATA', cluster: 'ZONA DA MATA' },
 ];
+
+function normalizeRegion(value) {
+  const candidate = String(value || '').trim().toUpperCase();
+  return VALID_REGIONS.includes(candidate) ? candidate : 'METRO';
+}
 
 function buildDemoSiteCatalog() {
   const catalog = new Map();
-  const addSite = ({ site, priority, quantity, base, region }) => {
+  const addSite = ({ site, priority, quantity, base, region, cluster }) => {
     const code = normalizeSite(site);
     if (!code || catalog.has(code)) return;
-    const cluster = region === 'BH' ? 'BH' : 'METROPOLITANO';
+    const normalizedRegion = normalizeRegion(region);
+    const resolvedCluster =
+      cluster || DEMO_SITE_CLUSTERS[code] || REGION_DEFAULT_CLUSTER[normalizedRegion] || 'METROPOLITANO';
     catalog.set(code, {
       site: code,
       priority,
@@ -295,20 +617,64 @@ function buildDemoSiteCatalog() {
       base,
       dados: {
         'Base Técnica': base,
-        'Cluster EQS': cluster,
+        'Cluster EQS': resolvedCluster,
       },
     });
   };
-  for (const row of [...DEMO_REPORTS.METRO, ...DEMO_REPORTS.BH, ...EXTRA_DEMO_SITES]) {
+  const allReportRows = VALID_REGIONS.flatMap((region) => DEMO_REPORTS[region] || []);
+  for (const row of [...allReportRows, ...EXTRA_DEMO_SITES]) {
     addSite(row);
   }
   return catalog;
 }
 
-const DEMO_SITES = buildDemoSiteCatalog();
+const DEV_DATA_FILE = path.join(ROOT_DIR, 'dev-data.json');
+
+// Catálogo completo da planta (gerado por scripts/build-dev-catalog.py). Sem o
+// arquivo, a busca continua apenas com as estações de demonstração.
+async function loadSiteCatalog() {
+  const demo = buildDemoSiteCatalog();
+  try {
+    const { sites } = JSON.parse(await readFile(DEV_DATA_FILE, 'utf8'));
+    if (!Array.isArray(sites)) throw new Error('lista "sites" ausente.');
+    const catalog = new Map(demo);
+    for (const { site, priority, quantity, base, cluster } of sites) {
+      const code = normalizeSite(site);
+      if (!code) continue;
+      catalog.set(code, {
+        site: code,
+        priority,
+        quantity,
+        base,
+        dados: { 'Base Técnica': base, 'Cluster EQS': cluster },
+      });
+    }
+    return catalog;
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      process.stderr.write(`[dev-server] dev-data.json ignorado: ${error.message}\n`);
+    }
+    return demo;
+  }
+}
 
 function normalizeSite(value) {
   return String(value || '').toUpperCase().replace(/\s+/g, '');
+}
+
+const SITE_CATALOG = await loadSiteCatalog();
+const SITE_CODES = [...SITE_CATALOG.keys()].sort();
+
+// Códigos que começam pela busca vêm primeiro; depois os que apenas a contêm.
+function searchSites(query) {
+  if (!query) return [];
+  const prefixed = [];
+  const containing = [];
+  for (const code of SITE_CODES) {
+    if (code.startsWith(query)) prefixed.push(code);
+    else if (code.includes(query)) containing.push(code);
+  }
+  return [...prefixed, ...containing].slice(0, 16);
 }
 
 async function readSupabaseOptionsBlock() {
@@ -378,7 +744,9 @@ function resolveSafeStaticPath(pathname) {
 
 async function tryServeFile(res, filePath, method) {
   try {
-    const info = await stat(filePath);
+    const realFilePath = await realpath(filePath);
+    if (!isPublicFile(realFilePath)) return false;
+    const info = await stat(realFilePath);
     if (!info.isFile()) return false;
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
@@ -438,17 +806,19 @@ async function handleRequest(req, res) {
   }
 
   if (pathname === '/api/report') {
-    const region = url.searchParams.get('region')?.toUpperCase() === 'BH' ? 'BH' : 'METRO';
-    sendJson(res, 200, { region, rows: DEMO_REPORTS[region] }, method);
+    const region = normalizeRegion(url.searchParams.get('region'));
+    sendJson(res, 200, { region, rows: DEMO_REPORTS[region] || [] }, method);
     return;
   }
 
   if (pathname === '/api/sites') {
     const query = normalizeSite(url.searchParams.get('q'));
-    const items = query
-      ? [...DEMO_SITES.keys()].filter((code) => code.includes(query)).sort().slice(0, 16)
-      : [];
-    sendJson(res, 200, { items }, method);
+    const items = searchSites(query);
+    const details = items.map((code) => {
+      const { base, dados } = SITE_CATALOG.get(code);
+      return { site: code, base, cluster: dados['Cluster EQS'] };
+    });
+    sendJson(res, 200, { items, details }, method);
     return;
   }
 
@@ -460,7 +830,7 @@ async function handleRequest(req, res) {
       sendJson(res, 400, { message: 'Código de estação inválido.' }, method);
       return;
     }
-    const site = DEMO_SITES.get(normalizeSite(rawCode));
+    const site = SITE_CATALOG.get(normalizeSite(rawCode));
     if (!site) {
       sendJson(res, 404, { message: 'Estação não localizada na Tipologia.' }, method);
       return;
@@ -510,6 +880,7 @@ server.listen(PORT, HOST, () => {
   process.stdout.write(`  Supervisor: http://${HOST}:${PORT}/\n`);
   process.stdout.write(`  Claro (RO): http://${HOST}:${PORT}/claro\n`);
   process.stdout.write(`  Modo:       ${modeLabel}\n`);
+  process.stdout.write(`  Estações:   ${SITE_CODES.length}\n`);
 });
 
 const shutdown = () => {

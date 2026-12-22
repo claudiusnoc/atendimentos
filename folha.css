@@ -1,0 +1,369 @@
+/* Tempest Vision, direção "A pasta".
+   Base comum (cores, letra) para todas as telas; o desenho da folha vale só no computador.
+   O celular continua em mobile-report.css. */
+@font-face {
+  font-family: "Atkinson Next";
+  src: url("/public/fonts/atkinson-next.woff") format("woff");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --mesa: #dfe5e9;
+  --folha: #fff;
+  --faixa: #f1f4f6;
+  --linha: #c9d2d9;
+  --contorno: transparent;
+  --campo: #7b8995;
+  --tinta: #17222c;
+  --tinta-2: #4a5966;
+  --acao: #1b5487;
+  --sobre-acao: #fff;
+  --foco: #b42336;
+  --perigo: #a81f2d;
+  --sombra: 0 14px 34px -12px rgba(23, 34, 44, .34);
+  --letra: "Atkinson Next", "Segoe UI", system-ui, sans-serif;
+
+  --report-bg: var(--mesa);
+  --report-ink: var(--tinta);
+  --report-muted: var(--tinta-2);
+  --report-line: var(--linha);
+  --report-blue: var(--acao);
+  --report-radius: 8px;
+  --canvas: var(--mesa);
+  --surface: var(--folha);
+  --ink: var(--tinta);
+  --muted: var(--tinta-2);
+  --line: var(--linha);
+  --accent: #b42331;
+  --theme-bg: var(--mesa);
+  --theme-surface: var(--folha);
+  --theme-elevated: var(--folha);
+  --theme-well: var(--faixa);
+  --theme-ink: var(--tinta);
+  --theme-muted: var(--tinta-2);
+  --theme-line: var(--linha);
+  --theme-blue: var(--acao);
+  --theme-focus: var(--foco);
+  --regional-title-ink: #39444f;
+}
+html[data-theme="dark"] {
+  --mesa: #16212b;
+  --folha: #22303c;
+  --faixa: #1c2833;
+  --linha: #3a4b59;
+  --contorno: #4a5c6b;
+  --campo: #7f909e;
+  --tinta: #eef2f5;
+  --tinta-2: #b4c1cc;
+  --acao: #93c2ee;
+  --sobre-acao: #0f1a24;
+  --foco: #ff9a8c;
+  --perigo: #ff9a8c;
+  --accent: #ee806e;
+  --sombra: 0 14px 34px -12px rgba(0, 0, 0, .55);
+  --regional-title-ink: #e8eff6;
+}
+
+body {
+  background: var(--mesa);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-variant-numeric: tabular-nums;
+}
+button, input, select, textarea, dialog, .cell-options { font-family: var(--letra); }
+
+/* ---------------------------------------------------------------- celular */
+@media screen and (max-width: 767px), screen and (max-width: 1023px) and (pointer: coarse), print {
+  .fichario, .folha, .papel { display: contents; }
+  .fundo, .aba { display: none; }
+}
+.restore-columns { display: none; } /* só no computador */
+
+/* ------------------------------------------------------------- computador */
+@media screen and (min-width: 1024px), screen and (min-width: 768px) and (pointer: fine) {
+  :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+  .app-shell { width: min(1872px, 100%); min-height: 100dvh; margin: 0 auto; padding: 0; }
+
+  /* barra de cima, direto sobre a mesa */
+  .app-shell .topbar { display: flex; align-items: center; gap: 16px; min-height: 64px; margin: 0; padding: 8px 24px; border: 0; border-radius: 0; background: var(--mesa); box-shadow: none; }
+  .app-shell .brand { display: flex; align-items: center; gap: 12px; flex: none; }
+  .app-shell .brand-home { display: flex; align-items: center; gap: 8px; }
+  .brand-logo { width: 36px; height: 36px; border-radius: 8px; object-fit: contain; background: #fff; }
+  .brand-logo--claro { padding: 2px; }
+  .brand-logo-divider { width: 1px; height: 24px; background: var(--linha); }
+  .app-shell .brand-report-title, .mobile-supervisor-name { display: none; }
+  .back-to-regions { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--tinta); cursor: pointer; }
+  .back-to-regions svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .back-to-regions:hover, .report-button:hover, .supervisor-profile:hover, .theme-toggle:hover { background: color-mix(in srgb, var(--folha) 70%, transparent); }
+
+  .app-shell .topbar-tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: 1; min-width: 0; margin: 0; }
+  .app-shell .report-search { display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 200px; height: 40px; margin: 0; padding: 0 12px; border: 1px solid var(--campo); border-radius: 8px; background: var(--folha); color: var(--tinta-2); }
+  .report-search:focus-within { outline: 2px solid var(--foco); outline-offset: 2px; }
+  .report-search svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .report-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--tinta); font-size: 14px; }
+  .report-search input::placeholder { color: var(--tinta-2); opacity: 1; }
+  .search-shortcut { flex: none; padding: 1px 6px; border: 1px solid var(--linha); border-radius: 4px; font: 500 12px/18px var(--letra); color: var(--tinta-2); }
+  .app-shell .report-heading-actions { display: flex; align-items: center; gap: 4px; margin: 0; }
+  .app-shell .report-button, .report-heading-actions > #open-export, .report-heading-actions > #retry-sync { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--tinta); font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: none; }
+  .report-heading-actions > .mobile-signout { display: none; }
+  .report-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .report-button[aria-busy="true"] { cursor: progress; }
+
+  .app-shell .shift-meta { display: flex; align-items: center; gap: 12px; flex: none; margin: 0; }
+  .app-shell .shift-datetime { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--tinta); font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .shift-datetime svg { width: 16px; height: 16px; }
+  .app-shell .supervisor-profile { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 2px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--tinta); text-align: left; cursor: pointer; box-shadow: none; }
+  .supervisor-profile-copy { display: grid; }
+  .supervisor-profile-copy > span:first-child { font-size: 14px; font-weight: 700; line-height: 18px; color: var(--tinta); }
+  .app-shell .supervisor-role { font-size: 12px; line-height: 16px; color: var(--tinta-2); }
+  .profile-chevron { width: 14px; height: 14px; color: var(--tinta-2); }
+  .signout-button { height: 40px; padding: 0 12px; border: 1px solid var(--campo); border-radius: 8px; background: transparent; color: var(--tinta); font-weight: 700; cursor: pointer; }
+
+  /* a folha */
+  .fichario { position: relative; margin: 4px 24px 24px; border-radius: 16px; box-shadow: var(--sombra); }
+  /* mais alto que a faixa visível: na troca de regional a folha desce e mostra o resto */
+  .fundo { position: absolute; inset: 0 0 auto; height: 164px; border-radius: 16px 16px 0 0; background: var(--faixa) center bottom / cover no-repeat; }
+  body[data-region="BH"] .fundo { background-image: url("/public/folder-art/bh-faixa.webp"); }
+  body[data-region="METRO"] .fundo { background-image: url("/public/folder-art/metro-faixa.webp"); }
+  body[data-region="OESTE"] .fundo { background-image: url("/public/folder-art/oeste-faixa.webp"); }
+  body[data-region="NORTE/LESTE"] .fundo { background-image: url("/public/folder-art/norte-leste-faixa.webp"); }
+  body[data-region="SUL"] .fundo { background-image: url("/public/folder-art/sul-faixa.webp"); }
+  body[data-region="ZONA DA MATA"] .fundo { background-image: url("/public/folder-art/zona-da-mata-faixa.webp"); }
+  .folha { position: relative; padding-top: 12px; }
+  .aba { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: max-content; height: 44px; padding: 0 4px 0 12px; border-radius: 16px 0 0 0; background: var(--folha); }
+  .curva { position: absolute; top: 0; left: calc(100% - 1px); width: 54px; height: 44px; fill: var(--folha); pointer-events: none; }
+  .aba-regiao { display: contents; }
+  .aba .brand-name.region-trigger { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--tinta); font-size: 20px; font-weight: 700; cursor: pointer; white-space: nowrap; box-shadow: none; }
+  .aba .brand-name.region-trigger:hover, .aba .brand-name.region-trigger[aria-expanded="true"] { background: var(--faixa); }
+  .aba .region-trigger svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .aba-total { position: relative; z-index: 1; font-size: 13px; font-weight: 500; color: var(--tinta-2); white-space: nowrap; }
+  .papel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "resumo resumo" "filtros estado" "lista lista";
+    margin-top: -1px;
+    border: 1px solid var(--contorno);
+    border-top: 0;
+    border-radius: 0 16px 16px 16px;
+    background: var(--folha);
+  }
+
+  /* faixa única: torre, caminhonete, gerador e clima */
+  .app-shell .report-overview { grid-area: resumo; display: grid; grid-template-columns: repeat(3, minmax(0, 248px)) minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; padding: 12px 16px 12px 8px; }
+  .weather-icon-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  button.summary-card { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; height: 68px; min-width: 0; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--tinta); text-align: left; cursor: pointer; box-shadow: none; transition: background-color 150ms, border-color 150ms; }
+  button.summary-card:hover { background: var(--faixa); }
+  button.summary-card[aria-pressed="true"] { border-color: var(--acao); background: var(--faixa); box-shadow: inset 0 0 0 1px var(--acao); }
+  .summary-icon { display: grid; place-items: center start; width: 72px; height: 56px; margin: 0; background: none; border: 0; box-shadow: none; }
+  .summary-icon img { width: auto; height: auto; max-width: 72px; max-height: 56px; object-fit: contain; }
+  .summary-content { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; min-width: 0; }
+  .summary-number { grid-area: 1 / 1; font-size: 28px; font-weight: 700; line-height: 30px; }
+  .summary-label { grid-area: 2 / 1 / 3 / 3; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--tinta-2); white-space: nowrap; }
+  .critical-priority-tag { grid-area: 1 / 2; justify-self: start; padding: 0 6px; border: 1px solid var(--linha); border-radius: 4px; font-size: 12px; font-weight: 500; line-height: 18px; color: var(--tinta-2); white-space: nowrap; }
+  .summary-measure, .summary-card .card-chevron { display: none; }
+
+  /* filtros dentro da folha */
+  .app-shell .report-filters { grid-area: filtros; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0 16px 16px; border: 0; background: none; box-shadow: none; }
+  .report-filters[hidden] { display: none; }
+  .filter-control { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px 0 12px; border: 1px solid var(--campo); border-radius: 8px; background: var(--folha); color: var(--tinta); }
+  .filter-control:focus-within { outline: 2px solid var(--foco); outline-offset: 2px; }
+  .filter-control:has(.menu-select-trigger[data-selected="true"]) { border-color: var(--acao); box-shadow: inset 0 0 0 1px var(--acao); }
+  .filter-control > svg:first-child { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .filter-control .menu-select-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 120px; max-width: 220px; height: 38px; padding: 0 8px 0 0; border: 0; outline: 0; background: transparent; color: var(--tinta); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .clear-filters, .restore-columns:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--acao); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .restore-columns:not([hidden]) { margin-left: auto; color: var(--tinta-2); font-weight: 500; }
+  .clear-filters svg, .restore-columns svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .clear-filters:hover, .restore-columns:hover { background: var(--faixa); }
+  /* só aparece quando há o que limpar; o lugar fica reservado */
+  .app-shell:not(:has(.filter-control .menu-select-trigger[data-selected="true"], button.summary-card[aria-pressed="true"], #search:not(:placeholder-shown))) .clear-filters { visibility: hidden; }
+
+  /* como antes: o estado só ocupa espaço quando há erro ou conflito para resolver */
+  .app-shell .toolbar:not([data-sync="error"]):not(:has(#resolve-conflict:not([hidden]))) { display: none; }
+  .app-shell .toolbar { grid-area: estado; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; min-height: 0; margin: 0; padding: 0 16px 16px; border: 0; background: none; box-shadow: none; font-size: 13px; color: var(--tinta-2); }
+  .toolbar .sort-summary { display: none; }
+  .app-shell .toolbar #source-note { margin: 0; padding: 0; border: 0; background: none; font-size: 13px; }
+  .app-shell .toolbar #source-note[data-sync="error"] { color: var(--perigo); font-weight: 700; }
+
+  /* lista */
+  .app-shell .report { grid-area: lista; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  /* a tabela tem sempre a largura da folha (table-layout.js): quem rola é a página */
+  .app-shell .table-wrap { max-height: none; margin: 0; overflow: visible; border: 0; border-block: 1px solid var(--linha); border-radius: 0; background: var(--folha); }
+  #attendance-table { table-layout: fixed; min-width: 0; }
+  #attendance-table thead th, html[data-theme="dark"] #attendance-table thead th { position: sticky; top: 64px; z-index: 2; background: var(--faixa); }
+  #attendance-table .column-label { justify-content: flex-start; text-align: left; }
+  #attendance-table thead th { height: 36px; padding: 2px 8px; border: 0; border-bottom: 1px solid var(--linha); background: var(--faixa); color: var(--tinta-2); font-size: 13px; font-weight: 600; line-height: 15px; text-align: left; text-transform: none; letter-spacing: 0; }
+  /* o título começa na mesma linha vertical do texto dos campos (borda de 1px + 6px) */
+  #attendance-table .sort-button { justify-content: flex-start; width: 100%; padding: 0 14px 0 7px; color: inherit; font-size: 13px; font-weight: 600; text-align: left; text-transform: none; }
+  #attendance-table .column-label > span { white-space: normal; }
+  #attendance-table thead th[data-sort-key="quantity"] .sort-button { padding-right: 2px; } /* duas linhas também na coluna estreita */
+  #attendance-table thead th:last-child .column-label { padding-left: 7px; }
+  body[data-viewer-mode="claro"] #attendance-table thead th[data-sort-key="site"] { padding-left: 16px; }
+  #attendance-table th[aria-sort="ascending"], #attendance-table th[aria-sort="descending"] { color: var(--tinta); }
+
+  /* divisas: cada título fica acima do seguinte, senão ele cobriria metade da área de clique */
+  #attendance-table thead tr th:nth-child(2) { z-index: 9; }
+  #attendance-table thead tr th:nth-child(3) { z-index: 8; }
+  #attendance-table thead tr th:nth-child(4) { z-index: 7; }
+  #attendance-table thead tr th:nth-child(5) { z-index: 6; }
+  #attendance-table thead tr th:nth-child(6) { z-index: 5; }
+  #attendance-table thead tr th:nth-child(7) { z-index: 4; }
+  #attendance-table thead tr th:nth-child(8) { z-index: 3; }
+  #attendance-table .column-resizer { right: -8px; width: 16px; border-radius: 4px; }
+  #attendance-table .column-resizer:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+  #attendance-table .column-resizer::after { top: 8px; bottom: 8px; left: 7px; width: 2px; border-radius: 1px; background: var(--campo); }
+  #attendance-table thead:hover .column-resizer::after { opacity: 1; }
+  #attendance-table .column-resizer:is(:hover, :focus-visible, .is-resizing)::after { top: 4px; bottom: 4px; background: var(--foco); opacity: 1; }
+  .resizing-columns #attendance-table .column-resizer:not(.is-resizing)::after { opacity: 0; }
+  #attendance-table .column-resizer.is-resizing::after { top: 0; bottom: 0; }
+  #attendance-table .column-resizer.is-resizing::before { content: ""; position: absolute; top: 100%; left: 7px; width: 2px; height: var(--guia, 0); background: var(--foco); pointer-events: none; }
+  #attendance-table tbody tr td { height: 44px; padding: 4px 8px; border: 0; border-bottom: 1px solid var(--linha); background: var(--folha); vertical-align: middle; }
+  #attendance-table tbody tr:last-child td { border-bottom: 0; }
+  #attendance-table tbody tr:hover td { background: var(--faixa); }
+  #attendance-table tbody tr td .cell-input { min-height: 28px; padding: 4px 6px; border-radius: 4px; color: var(--tinta); font-size: 14px; font-weight: 500; line-height: 20px; text-align: left; }
+  #attendance-table tbody tr td .cell-input:not(.notes-input) { text-align: left; }
+  #attendance-table tbody tr td .site-input { font-size: 15px; font-weight: 700; }
+
+  /* o selo cobre o texto guardado, então o campo fica sempre numa linha */
+  #attendance-table tbody tr td:not(:focus-within) > textarea:is([data-status], [data-failure]) { overflow: hidden; white-space: nowrap; }
+
+  /* prioridade: faixa na borda da linha e selo de largura igual */
+  #attendance-table tbody tr { --fio: transparent; }
+  #attendance-table tbody tr:has(.priority-input[data-priority="nivel-0"]) { --fio: #15171b; }
+  html[data-theme="dark"] #attendance-table tbody tr:has(.priority-input[data-priority="nivel-0"]) { --fio: #8a97a3; }
+  #attendance-table tbody tr:has(.priority-input[data-priority="nivel-1"]) { --fio: #c51620; }
+  #attendance-table tbody tr:has(.priority-input[data-priority="nivel-2"]) { --fio: #7736ac; }
+  #attendance-table tbody tr:has(.priority-input[data-priority="nivel-3"]) { --fio: #a94b12; }
+  #attendance-table tbody tr:has(.priority-input[data-priority="nivel-4"]) { --fio: #d9a900; }
+  #attendance-table tbody tr:has(.priority-input[data-priority="nivel-5"]) { --fio: #aebbc9; }
+  #attendance-table tbody tr:has(.priority-input[data-priority="em-implantacao"]) { --fio: #3f8227; }
+  #attendance-table tbody td:first-child { position: relative; }
+  #attendance-table tbody td:first-child::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--fio); pointer-events: none; }
+  body[data-viewer-mode="claro"] #attendance-table tbody td:first-child::before { display: none; }
+  body[data-viewer-mode="claro"] #attendance-table tbody td.site-cell { position: relative; padding-left: 16px; }
+  body[data-viewer-mode="claro"] #attendance-table tbody td.site-cell::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--fio); }
+
+  #attendance-table tbody tr td .cell-input.priority-input, #attendance-table tbody tr td .cell-input.status-input { max-width: 136px; font-size: 13px; font-weight: 700; text-align: center; }
+  #attendance-table tbody tr td .cell-input.priority-input[data-priority="nivel-0"] { border-color: #15171b; }
+  html[data-theme="dark"] #attendance-table tbody tr td .cell-input.priority-input[data-priority="nivel-0"] { border-color: #8a97a3; }
+
+  #attendance-table tbody tr td input.cell-input { text-overflow: ellipsis; }
+  /* em edição o valor aparece em maiúsculas e precisa caber no selo */
+  #attendance-table tbody tr td .cell-input.priority-input[data-priority="em-implantacao"]:focus { padding-inline: 0; font-size: 11px; }
+
+  /* Inoperante é uma falha como as outras, sem caixa */
+  #attendance-table tbody tr td .failure-input[data-failure="inoperante"] { background-color: transparent; }
+  /* com o mouse ou em edição: o fundo acompanha o tema (o de styles.css é sempre branco e apagava a letra clara) */
+  #attendance-table tbody tr td .cell-input:not(.priority-input, .status-input, [data-custom]):is(:hover, :focus) { background-color: var(--folha); }
+
+  /* carregando outra regional: nada da anterior fica à vista */
+  .fichario[aria-busy="true"] :is(.aba-total, .summary-number, .critical-priority-tag) { visibility: hidden; }
+  .fichario[aria-busy="true"] .report-actions { visibility: hidden; }
+  .fichario[aria-busy="true"] .empty-results { display: none; }
+  .fichario[aria-busy="true"] .table-wrap { position: relative; min-height: var(--lista, 220px); }
+  .fichario[aria-busy="true"] .table-wrap::after { content: "Carregando atendimentos…"; position: absolute; top: 58px; left: 16px; font-size: 14px; color: var(--tinta-2); }
+
+  /* nada encontrado */
+  .app-shell .empty-results { padding: 40px 16px; font-size: 14px; line-height: 20px; color: var(--tinta); }
+  .empty-results p { margin: 0 0 12px; }
+  .app-shell .empty-results .report-button { margin: 0 auto; border: 1px solid var(--campo); }
+  .app-shell .empty-results .report-button[hidden] { display: none; }
+  .app-shell .empty-results .report-button:hover { background: var(--faixa); }
+  .app-shell .table-wrap:has(+ .empty-results:not([hidden])) { border-bottom: 0; }
+
+  /* rodapé da folha */
+  .app-shell .report .report-actions { display: flex; align-items: center; justify-content: flex-start; gap: 12px; margin: 0; padding: 12px 16px 16px; border: 0; background: none; box-shadow: none; }
+  .app-shell .report .report-actions .add-line-button { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 40px; margin: 0; padding: 0 16px; border: 0; border-radius: 8px; background: var(--acao); color: var(--sobre-acao); font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: none; transition: filter 150ms; }
+  .app-shell .report .report-actions .add-line-button:hover { filter: brightness(1.08); }
+  .app-shell .add-line-button svg { width: 18px; height: 18px; color: inherit; }
+  .add-line-label { display: inline; position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  body[data-viewer-mode="claro"] .report .report-actions:not(:has(button:not([hidden]):not(.mobile-row-action):not(.add-line-button))) { padding-bottom: 12px; }
+}
+
+/* Na tela o selo mostra "Nível 4" e "GMG acoplado"; o valor guardado não muda. */
+@media screen and (min-width: 1024px), screen and (min-width: 768px) and (pointer: fine) {
+  #attendance-table tbody td:has(> :is(.priority-input[data-priority], .status-input[data-status], .failure-input[data-failure])) { position: relative; }
+  #attendance-table tbody td:not(.is-editing):not(:focus-within)::after { position: absolute; top: 0; bottom: 0; left: 8px; right: 8px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--tinta); pointer-events: none; }
+  /* falha: mesma linha vertical do título e do campo em edição; o que não couber termina em reticências */
+  #attendance-table tbody td:has(> .failure-input):not(.is-editing):not(:focus-within)::after { display: block; top: 50%; bottom: auto; left: 15px; line-height: 20px; margin-top: -10px; text-overflow: ellipsis; }
+  #attendance-table tbody td:has(> :is(.priority-input, .status-input))::after { right: auto; width: min(136px, calc(100% - 16px)); justify-content: center; }
+  #attendance-table tbody td:has(> :is(.priority-input, .status-input))::after { font-size: 13px !important; font-weight: 700 !important; color: #fff !important; }
+  #attendance-table tbody td:has(> :is([data-priority="nivel-4"], [data-priority="nivel-5"], [data-status="monitorando"], [data-status="indisp-tecnica"]))::after { color: #2c2100 !important; }
+  #attendance-table tbody td:has(> [data-status="acionado"])::after { color: #183d1e !important; }
+
+  td:has(> [data-priority="nivel-0"]):not(:focus-within)::after { content: "Nível 0"; }
+  td:has(> [data-priority="nivel-1"]):not(:focus-within)::after { content: "Nível 1"; }
+  td:has(> [data-priority="nivel-2"]):not(:focus-within)::after { content: "Nível 2"; }
+  td:has(> [data-priority="nivel-3"]):not(:focus-within)::after { content: "Nível 3"; }
+  td:has(> [data-priority="nivel-4"]):not(:focus-within)::after { content: "Nível 4"; }
+  td:has(> [data-priority="nivel-5"]):not(:focus-within)::after { content: "Nível 5"; }
+  td:has(> [data-priority="em-implantacao"]):not(:focus-within)::after { content: "Em implantação"; }
+  td:has(> [data-status="acionado"]):not(:focus-within)::after { content: "Acionado"; }
+  td:has(> [data-status="em-deslocamento"]):not(:focus-within)::after { content: "Em deslocamento"; }
+  td:has(> [data-status="no-site"]):not(:focus-within)::after { content: "No site"; }
+  td:has(> [data-status="gmg-acoplado"]):not(:focus-within)::after { content: "GMG acoplado"; }
+  td:has(> [data-status="monitorando"]):not(:focus-within)::after { content: "Monitorando"; }
+  td:has(> [data-status="aguard-concess"]):not(:focus-within)::after { content: "Aguard. concess."; }
+  td:has(> [data-status="aguard-apoio"]):not(:focus-within)::after { content: "Aguard. apoio"; }
+  td:has(> [data-status="aguard-acesso"]):not(:focus-within)::after { content: "Aguard. acesso"; }
+  td:has(> [data-status="indisp-tecnica"]):not(:focus-within)::after { content: "Indisp. técnica"; }
+  td:has(> [data-status="sem-acesso"]):not(:focus-within)::after { content: "Sem acesso"; }
+  td:has(> [data-status="normalizado"]):not(:focus-within)::after { content: "Normalizado"; }
+  td:has(> [data-failure="falha-de-disjuntor"]):not(:focus-within)::after { content: "Falha de disjuntor"; }
+  td:has(> [data-failure="gmg-operando"]):not(:focus-within)::after { content: "GMG operando"; }
+  td:has(> [data-failure="falha-no-gmg"]):not(:focus-within)::after { content: "Falha no GMG"; }
+  td:has(> [data-failure="alta-temperatura"]):not(:focus-within)::after { content: "Alta temperatura"; }
+  td:has(> [data-failure="trocar-de-calor"]):not(:focus-within)::after { content: "Trocar de calor"; }
+  td:has(> [data-failure="inoperante"]):not(:focus-within)::after { content: "Inoperante"; }
+  td:has(> [data-failure="baixo-nivel-combustivel"]):not(:focus-within)::after { content: "Baixo nível combustível"; }
+  td:has(> [data-failure="baterry-current-out-of-range"]):not(:focus-within)::after { content: "Baterry current out of range"; }
+  td:has(> [data-failure="falha-inversor"]):not(:focus-within)::after { content: "Falha inversor"; }
+  td:has(> [data-failure="falha-de-ac"]):not(:focus-within)::after { content: "Falha de AC"; }
+  td:has(> [data-failure="bateria-em-descarga"]):not(:focus-within)::after { content: "Bateria em descarga"; }
+  td:has(> [data-failure="ret-urgente"]):not(:focus-within)::after { content: "RET urgente"; }
+  td:has(> [data-failure="ret-nao-urgente"]):not(:focus-within)::after { content: "RET não urgente"; }
+  #attendance-table tbody td:not(:focus-within) > :is(
+    [data-priority^="nivel-"], [data-priority="em-implantacao"],
+    :is([data-status="acionado"], [data-status="em-deslocamento"], [data-status="no-site"], [data-status="gmg-acoplado"], [data-status="monitorando"], [data-status="aguard-concess"], [data-status="aguard-apoio"], [data-status="aguard-acesso"], [data-status="indisp-tecnica"], [data-status="sem-acesso"], [data-status="normalizado"]),
+    :is([data-failure="falha-de-disjuntor"], [data-failure="gmg-operando"], [data-failure="falha-no-gmg"], [data-failure="alta-temperatura"], [data-failure="trocar-de-calor"], [data-failure="inoperante"], [data-failure="baixo-nivel-combustivel"], [data-failure="baterry-current-out-of-range"], [data-failure="falha-inversor"], [data-failure="falha-de-ac"], [data-failure="bateria-em-descarga"], [data-failure="ret-urgente"], [data-failure="ret-nao-urgente"])
+  ) { color: transparent !important; text-shadow: none !important; }
+}
+
+/* ------------------------------------------------ passagem pasta ↔ folha
+   O caminho da folha é desenhado em folha.js; aqui ficam a ordem das camadas e o que acompanha. */
+::view-transition { pointer-events: none; background: var(--mesa); }
+::view-transition-group(*) { animation-duration: var(--passo, 240ms); animation-timing-function: var(--curva, ease-out); }
+::view-transition-group(.carta) { z-index: 1; animation: none; }
+::view-transition-group(v-folha) { z-index: 2; animation: none; transform-origin: 0 0; }
+/* O filtro do grupo deixaria um retângulo mesmo com o vidro transparente. */
+::view-transition-group(v-vidro) { z-index: 3; animation: none; backdrop-filter: none; }
+::view-transition-group(v-regiao) { z-index: 4; }
+::view-transition-group(v-barra) { z-index: 5; animation: none; }
+html:is([data-passo="abre"], [data-passo="fecha"])::view-transition-group(v-folha) { width: var(--folha-w); height: var(--folha-h); }
+
+/* a folha cresce inteira, na proporção dela: nunca estica texto */
+::view-transition-image-pair(v-folha) { overflow: visible; }
+::view-transition-old(v-folha), ::view-transition-new(v-folha) { width: 100%; height: auto; animation: none; mix-blend-mode: normal; }
+::view-transition-image-pair(v-vidro) { clip-path: var(--vidro); }
+::view-transition-image-pair(v-fundo) { overflow: clip; border-radius: 16px 16px 0 0; }
+::view-transition-old(v-fundo), ::view-transition-new(v-fundo) { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+::view-transition-old(v-regiao), ::view-transition-new(v-regiao) { width: auto; height: 100%; }
+
+/* Os grupos sem animação repassam fill-mode: none. Mantenha o vidro e os
+   cartões invisíveis após a saída e durante a espera antes da volta. */
+html[data-passo="abre"]::view-transition-old(.carta),
+html[data-passo="abre"]::view-transition-old(v-vidro),
+html[data-passo="fecha"]::view-transition-new(.carta),
+html[data-passo="fecha"]::view-transition-new(v-vidro) { animation-fill-mode: both; }
+html[data-passo="abre"]::view-transition-old(root) { animation-duration: 260ms; }
+html[data-passo="abre"]::view-transition-new(root) { animation-duration: 260ms; animation-delay: 200ms; }
+html[data-passo="abre"]::view-transition-old(.carta) { animation-duration: 220ms; }
+html[data-passo="abre"]::view-transition-old(v-vidro) { animation-duration: 240ms; }
+html[data-passo="fecha"]::view-transition-new(v-vidro) { animation-duration: 180ms; animation-delay: 220ms; }
+html[data-passo="fecha"]::view-transition-old(root) { animation-duration: 160ms; }
+html[data-passo="fecha"]::view-transition-new(root) { animation-duration: 220ms; animation-delay: 140ms; }
+html[data-passo="fecha"]::view-transition-new(.carta) { animation-duration: 160ms; animation-delay: 240ms; }
+html[data-passo="troca"]::view-transition-old(*), html[data-passo="troca"]::view-transition-new(*) { animation-duration: 110ms; animation-delay: calc(var(--passo) * .5); }
+html[data-passo="troca"]::view-transition-old(v-barra) { animation: none; opacity: 0; }
+html[data-passo="troca"]::view-transition-new(v-barra) { animation: none; }

@@ -23,6 +23,15 @@ SOURCE = PROJECT.parent
 TIPOLOGIA_FILE = SOURCE / "Tipologia e Indicadores.xlsx"
 ATENDIMENTOS_FILE = SOURCE / "Atendimentos.xlsx"
 REPORT_HEADERS = ["site", "priority", "quantity", "technician", "base", "failure", "status", "notes", "voltage", "energyOne", "energyTwo"]
+REGION_CLUSTERS = {
+    "BH": ("BH",),
+    "METRO": ("METROPOLITANO",),
+    "OESTE": ("OESTE",),
+    "NORTE/LESTE": ("NORTE", "LESTE"),
+    "SUL": ("SUL",),
+    "ZONA DA MATA": ("ZONA DA MATA",),
+}
+VALID_CLUSTERS = {cluster for clusters in REGION_CLUSTERS.values() for cluster in clusters}
 TECHNICIAN_BASES = {
     "ADRIANO": "OLI", "ALAN": "CVL", "ANTONIO": "LGP", "BRUNO": "JML", "CLAUDIO": "DIV", "CLEYTON": "LGP",
     "CRISTOVAM": "ITB", "DENILSON": "PNV", "FLAVIO": "BH", "GLEICIANO": "SLG", "HAMILTON": "CLF", "ISAC LIMA": "DIV",
@@ -99,25 +108,27 @@ class Catalog:
     def load_tipologia(self) -> None:
         workbook = openpyxl.load_workbook(TIPOLOGIA_FILE, read_only=True, data_only=True)
         sheet = workbook["Tipologia"]
+        technicians: list[str] = []
         for row in sheet.iter_rows(min_row=6, values_only=True):
             code = site_key(row[3] if len(row) > 3 else None)
             if not code:
                 continue
+            cluster = text(row[27] if len(row) > 27 else None).upper()
             self.sites[code] = {
                 "site": code,
                 "priority": text(row[6] if len(row) > 6 else None),
                 "quantity": text(row[11] if len(row) > 11 else None),
+                "clusterEqs": cluster,
                 "base": text(row[28] if len(row) > 28 else None),
                 "energyI": text(row[30] if len(row) > 30 else None),
                 "energyII": text(row[31] if len(row) > 31 else None),
+                "energyIII": text(row[32] if len(row) > 32 else None),
             }
-        contacts = workbook["Contatos"]
-        technicians: list[str] = []
-        for row in contacts.iter_rows(min_row=2, values_only=True):
-            name = text(row[0] if row else None)
-            cluster = text(row[1] if len(row) > 1 else None).upper()
-            if name and cluster in {"BH", "METROPOLITANO"}:
-                technicians.append(name)
+            if cluster in VALID_CLUSTERS:
+                for col_idx in (30, 31, 32, 33, 34):
+                    raw_tech = text(row[col_idx] if len(row) > col_idx else None)
+                    if raw_tech:
+                        technicians.append(raw_tech)
         if not self.technicians:
             self.technicians = distinct(technicians)
         workbook.close()

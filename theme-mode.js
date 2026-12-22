@@ -20,7 +20,7 @@
     const dark = resolved === 'dark';
     document.documentElement.dataset.theme = resolved;
     if (colorSchemeMeta) colorSchemeMeta.content = resolved;
-    if (themeColorMeta) themeColorMeta.content = dark ? '#111a23' : '#f6f7f9';
+    if (themeColorMeta) themeColorMeta.content = dark ? '#16212b' : '#dfe5e9';
     if (persist) {
       try { localStorage.setItem(STORAGE_KEY, resolved); } catch { /* Theme still applies in memory. */ }
     }

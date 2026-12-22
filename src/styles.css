@@ -2,46 +2,44 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @source "../components";
-@theme { --color-background: #f6f7f9; --color-foreground: #18181b; --color-muted-foreground: #71717a; }
-#region-setup-dialog { outline:none; box-shadow:none; width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; padding:0; border:0; border-radius:0; color:#18181b; background:#f6f7f9; background-image:radial-gradient(#18181b18 1px,transparent 1px); background-size:22px 22px; }
-.regional-content { min-height:100%; box-sizing:border-box; padding:40px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
-.regional-logos { display:inline-flex; align-items:center; justify-content:center; gap:14px; margin-bottom:20px; flex-shrink:0; }
-.regional-logo { width:60px; height:60px; object-fit:cover; border-radius:16px; margin-bottom:0; }
+@theme { --color-background: #dfe5e9; --color-foreground: #17222c; --color-muted-foreground: #4a5966; }
+#region-setup-dialog { outline:none; box-shadow:none; width:100%; max-width:none; height:100dvh; max-height:100dvh; margin:0; padding:0; border:0; border-radius:0; overflow-y:auto; overscroll-behavior:contain; color:var(--tinta); background:var(--mesa); }
+#region-setup-dialog:modal { overscroll-behavior:contain; }
+#region-setup-dialog::backdrop { overflow:hidden; overscroll-behavior:contain; }
+#regional-react-root { min-height:100%; }
+.regional-content { min-height:100dvh; box-sizing:border-box; padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left)); display:flex; flex-direction:column; align-items:center; text-align:center; font-family:var(--letra); overflow:visible; }
+.regional-content::before, .regional-content::after { content:""; flex:1 1 0; }
+.regional-logos { display:inline-flex; align-items:center; justify-content:center; gap:14px; margin-bottom:14px; flex-shrink:0; }
+.regional-logo { width:54px; height:54px; object-fit:cover; border-radius:15px; margin-bottom:0; }
 .regional-logo--claro { object-fit:contain; border-radius:50%; background:transparent; }
-.regional-logo-divider { width:1px; height:32px; background:color-mix(in srgb, var(--regional-title-ink, #39444f) 22%, transparent); }
-.regional-eyebrow {font-size:10px;letter-spacing:.2em;color:#71717a;}
-#region-setup-title { font-size:clamp(28px,4vw,42px); letter-spacing:-.04em; margin:12px 0; }
-.regional-description {color:#71717a;font-size:15px;}
-.regional-folders {display:flex; flex-wrap:wrap; justify-content:center; gap:48px; margin:40px 0 20px;}
-.regional-option {width:300px;}
+.regional-logo-divider { width:1px; height:28px; background:color-mix(in srgb, var(--regional-title-ink, #39444f) 22%, transparent); }
+.regional-folders { display:grid; grid-template-columns:repeat(3,minmax(0,auto)); justify-content:center; justify-items:center; align-items:end; column-gap:44px; row-gap:38px; width:100%; max-width:980px; margin:34px auto 12px; }
+.regional-option { position:relative; z-index:1; width:auto; transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .32s,filter .35s; }
+.regional-option:hover, .regional-option:focus-within, .regional-option[data-selected] { z-index:10; }
 .regional-enter {border:0;background:transparent;color:#52525b;font:inherit;cursor:pointer;padding:16px;}
 .regional-enter:hover {color:#18181b;}
-#region-setup-dialog > #region-setup-message {text-align:center; color:#b42318;}
+#region-setup-dialog > #region-setup-message {text-align:center; color:var(--perigo);}
+#region-setup-dialog > #region-setup-message:empty {display:none;}
 #region-setup-dialog .region-setup-options, #region-setup-dialog .conflict-actions {display:none;}
-@media(max-width:600px){.regional-folders{gap:16px;margin-top:20px}.regional-content{justify-content:flex-start;padding:28px 12px}.regional-logo{margin-bottom:8px}}
 
-.regional-content{font-family:"Aptos","Segoe UI Variable","Segoe UI",sans-serif;overflow:hidden}
-#region-setup-title{font-weight:500;letter-spacing:-.055em}
-.regional-folders{gap:100px;margin-top:110px}
 .regional-content .gf-root{font-family:inherit}
 .regional-content .gf-sheet-name{font-weight:600;letter-spacing:.025em}
-.regional-content .gf-root[data-open]{--gf-lift:-115px;--gf-spread:32px;--gf-stack:34px;--gf-fan:6deg}
-.regional-catalog-status{font-size:11px;color:#71717a}
-.regional-option{transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .32s,filter .35s}
-.regional-content[data-entering] .regional-option:not([data-selected]){opacity:0;transform:scale(.9) translateY(20px);filter:blur(8px)}
-.regional-content[data-entering] .regional-option[data-selected]{transform:scale(1.16) translateY(-16px);opacity:.35;filter:blur(3px)}
-body[data-regional-transition="entering"] .app-shell{animation:regional-arrive .48s cubic-bezier(.22,1,.36,1) both}
-@keyframes regional-arrive{from{opacity:0;transform:translateY(26px) scale(.975);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
-@media(max-width:600px){.regional-folders{gap:85px;margin-top:100px}}
-@media(prefers-reduced-motion:reduce){.regional-option{transition:none!important}body[data-regional-transition="entering"] .app-shell{animation:none}}
+.regional-content .gf-root[data-open]{--gf-lift:-100px;--gf-spread:28px;--gf-stack:30px;--gf-fan:5.5deg}
+.regional-content .regional-folder.gf-root .gf-label{left:22px;right:20px;bottom:24px;gap:4px;max-width:none;text-align:left}
+.regional-folder .gf-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:30px;font-weight:700;line-height:1.15;letter-spacing:-.015em}
+.regional-folder .gf-meta{font-family:inherit;font-size:22px;font-weight:500;color:#3c4853}
+.regional-catalog-status{font-size:13px;color:var(--tinta-2)}
 
+@media screen and (max-width:767px), screen and (max-width:1023px) and (pointer:coarse){
 .back-to-regions{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;padding:7px;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer;transition:background .2s,transform .2s}
 .back-to-regions:hover{background:#7890a51a;transform:translateX(-2px)}
 .back-to-regions:focus-visible{outline:2px solid #4c8dff;outline-offset:2px}
 .back-to-regions svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+}
 @media print{.back-to-regions{display:none}}
 
-/* Milk glass: soft regional tints under a frosted, subtly lit surface. */
+/* Cartões do resumo no celular (no computador quem desenha é folha.css). */
+@media screen and (max-width:767px), screen and (max-width:1023px) and (pointer:coarse), print {
 html .report-overview .summary-card {
   --glass-tint: 222, 231, 240;
   background: linear-gradient(155deg,rgba(255,255,255,.83),rgba(255,255,255,.36) 48%,rgba(var(--glass-tint),.5)),rgba(var(--glass-tint),.24);
@@ -61,32 +59,26 @@ html[data-theme="dark"] .report-overview .summary-card{
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(255,255,255,.03),0 4px 12px -6px rgba(0,0,0,.35);
 }
 @media print{html .report-overview .summary-card{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;background:#fff}}
-
-/* One workspace surface across authentication and regional selection. */
-html .auth-screen:not([hidden]) {
-  background-color:#f6f7f9;
-  background-image:radial-gradient(#18181b18 1px,transparent 1px);
-  background-size:22px 22px;
-  font-family:"Aptos","Segoe UI Variable","Segoe UI",sans-serif;
 }
+
+/* Entrada e escolha de regional sobre a mesma mesa. */
+html .auth-screen:not([hidden]) { background-color:var(--mesa); font-family:var(--letra); }
 html .auth-logo {width:64px;height:64px;border-radius:18px;object-fit:cover}
 html .auth-card {gap:32px;animation:workspace-arrive .65s cubic-bezier(.22,1,.36,1) both}
 html .auth-card .otp-digit {border-radius:12px;background:rgba(255,255,255,.65);border-color:#d8dfe6;box-shadow:inset 0 1px 0 #fff,0 5px 15px -10px #20304030;backdrop-filter:blur(12px);transition:border-color .2s,box-shadow .2s}
 .auth-screen[data-phase="leaving"] .auth-card {animation:workspace-depart .46s cubic-bezier(.4,0,.2,1) both;pointer-events:none}
 .auth-screen[data-phase="leaving"] .auth-message {color:#46735b}
-#region-setup-dialog[open] .regional-logos {animation:workspace-arrive .65s cubic-bezier(.22,1,.36,1) both}
-#region-setup-dialog[open] .regional-title {animation:workspace-arrive .7s .08s cubic-bezier(.22,1,.36,1) both}
-#region-setup-dialog[open] .regional-folders {animation:workspace-arrive .85s .16s cubic-bezier(.22,1,.36,1) both}
 @keyframes workspace-depart {to{opacity:0;transform:translateY(-24px) scale(.97);filter:blur(5px)}}
 @keyframes workspace-arrive {from{opacity:0;transform:translateY(24px) scale(.98);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
-@media(prefers-reduced-motion:reduce){html .auth-card,.auth-screen[data-phase="leaving"] .auth-card,#region-setup-dialog[open] .regional-logos,#region-setup-dialog[open] .regional-title,#region-setup-dialog[open] .regional-folders{animation:none}}
+#region-setup-dialog[open] .regional-title {animation:workspace-arrive .7s .08s cubic-bezier(.22,1,.36,1) both}
+@media(prefers-reduced-motion:reduce){html .auth-card,.auth-screen[data-phase="leaving"] .auth-card,#region-setup-dialog[open] .regional-title{animation:none}}
 
 /* Preview the whole stack on hover; click still enters the selected region. */
 .regional-folder.gf-root[data-stack-size="2"]:not([data-open]):not(:hover):not(:focus-within){--gf-lift:-22px;--gf-stack:10px}
 .regional-folder.gf-root[data-stack-size="3"]:not([data-open]):not(:hover):not(:focus-within){--gf-lift:-16px;--gf-stack:11px}
 .regional-folder.gf-root[data-stack-size="4"]:not([data-open]):not(:hover):not(:focus-within){--gf-lift:-9px;--gf-stack:11px}
 .regional-folder.gf-root[data-stack-size="5"]:not([data-open]):not(:hover):not(:focus-within){--gf-lift:-5px;--gf-stack:10px;--gf-spread:5px;--gf-fan:1deg}
-.regional-folder.gf-root:hover,.regional-folder.gf-root:focus-within{--gf-hinge:-24deg;--gf-lift:-96px;--gf-spread:40px;--gf-fan:5deg;--gf-stack:24px}
+.regional-folder.gf-root:hover,.regional-folder.gf-root:focus-within{--gf-hinge:-22deg;--gf-lift:-76px;--gf-spread:30px;--gf-fan:4.5deg;--gf-stack:20px}
 .regional-folder.gf-root:hover .gf-files,.regional-folder.gf-root:focus-within .gf-files{clip-path:inset(-400px -400px -400px -400px);pointer-events:auto}
 .regional-folder.gf-root:hover .gf-sheet,.regional-folder.gf-root:focus-within .gf-sheet{transform:translate(calc(var(--gf-jx) + var(--gf-slot)*var(--gf-spread)),calc(var(--gf-lift) + var(--gf-depth)*var(--gf-stack)*-1)) rotate(calc(var(--gf-jr) + var(--gf-slot)*var(--gf-fan)))}
 @media(hover:none){.regional-folder.gf-root:hover{--gf-hinge:-11deg;--gf-lift:-34px;--gf-spread:8px;--gf-fan:1.4deg;--gf-stack:10px}.regional-folder.gf-root:hover .gf-files{clip-path:inset(-400px -400px 10px -400px);pointer-events:none}}
@@ -117,99 +109,46 @@ html .auth-card .otp-digit {border-radius:12px;background:rgba(255,255,255,.65);
 .regional-folder .gf-sheet-description{position:absolute;left:20px;right:20px;top:51px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--sheet-ink) 13%,transparent);font-size:10px;font-weight:500;line-height:1.5;letter-spacing:.035em;color:var(--sheet-ink);opacity:.72}
 @media(hover:none){.regional-folder.gf-root:hover .gf-files{clip-path:inset(-400px -400px 10px -400px)}}
 
-/* The scanner component owns the motion; this sets only its place and scale. */
-.regional-title{max-width:100%;margin:0;padding:.05em .1em .12em;font-family:"Aptos Display","Segoe UI Variable Display","Segoe UI",sans-serif;font-size:clamp(34px,6.4vw,82px);font-weight:600;line-height:1.1;letter-spacing:-.045em;text-transform:none}
+/* Título da tela de pastas. */
+.regional-title{max-width:100%;margin:0;padding:.04em .1em .08em;font-family:"Aptos Display","Segoe UI Variable Display","Segoe UI",sans-serif;font-size:clamp(1.85rem,1.05rem + 2.8vw,4.25rem);font-weight:600;line-height:1.1;letter-spacing:-.045em;text-transform:none;text-wrap:balance}
 .regional-title span{letter-spacing:inherit}
-@media(max-width:600px){.regional-title{font-size:clamp(25px,8vw,44px);margin-bottom:0}}
-@media(max-height:800px) and (min-width:601px){.regional-content{padding-top:20px;padding-bottom:20px}.regional-logos{margin-bottom:12px}.regional-folders{margin-top:44px;margin-bottom:8px}}
-/* Clean vertical rhythm between Tempest Vision and the BH / METRO folders. */
-.regional-folders{margin-top:56px}
-@media(max-height:800px) and (min-width:601px){.regional-folders{margin-top:36px}}
-@media(max-width:600px){.regional-folders{margin-top:28px}}
+@media(max-height:820px) and (min-width:960px){.regional-content{padding-top:16px;padding-bottom:18px}.regional-logos{margin-bottom:8px}.regional-logo{width:46px;height:46px;border-radius:13px}.regional-folders{margin-top:24px;margin-bottom:6px;row-gap:26px}}
+@media(max-width:959px){
+  .regional-folders{grid-template-columns:repeat(2,minmax(0,auto));column-gap:32px;row-gap:32px;max-width:620px;margin:28px auto 12px}
+}
 
-/* Carry the cluster screen canvas through the report workspace. */
-html,body{background-color:#f6f7f9;background-image:radial-gradient(#18181b18 1px,transparent 1px);background-size:22px 22px;background-attachment:fixed}
-html[data-theme="dark"],html[data-theme="dark"] body{background-color:#111a23;background-image:radial-gradient(#ffffff12 1px,transparent 1px)}
+/* A mesa: fundo liso em todas as telas. */
+html,body{background-color:var(--mesa)}
 .app-shell{background:transparent!important;box-shadow:none!important;border-color:transparent!important}
-#region-setup-dialog{background-color:#f6f7f9;background-image:radial-gradient(#18181b18 1px,transparent 1px);background-size:22px 22px}
-body:has(#region-setup-dialog[open]){overflow:hidden}
 body[data-regional-transition="entering"] .app-shell{animation:none}
-body[data-regional-transition="entering"] .app-shell>.topbar,
-body[data-regional-transition="entering"] .app-shell>.report-overview,
-body[data-regional-transition="entering"] .app-shell>.report-filters,
-body[data-regional-transition="entering"] .app-shell>.page-heading,
-body[data-regional-transition="entering"] .app-shell>.toolbar,
-body[data-regional-transition="entering"] .app-shell>.report{animation:report-content-arrive .55s cubic-bezier(.22,1,.36,1) both}
-body[data-regional-transition="entering"] .app-shell>.topbar{animation-delay:40ms}
-body[data-regional-transition="entering"] .app-shell>.report-overview{animation-delay:110ms}
-body[data-regional-transition="entering"] .app-shell>.report-filters{animation-delay:170ms}
-body[data-regional-transition="entering"] .app-shell>.page-heading{animation-delay:220ms}
-body[data-regional-transition="entering"] .app-shell>.toolbar{animation-delay:280ms}
-body[data-regional-transition="entering"] .app-shell>.report{animation-delay:340ms}
-@keyframes report-content-arrive{from{opacity:0;transform:translateY(16px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
-@media(prefers-reduced-motion:reduce){body[data-regional-transition="entering"] .app-shell>*{animation:none!important}}
-
-html[data-theme="dark"] #region-setup-dialog{background-color:#111a23;background-image:radial-gradient(#ffffff12 1px,transparent 1px)}
-
-/* Editorial type and frosted material keep the confirmation in the report's visual language. */
-#remove-row-dialog{width:min(468px,calc(100vw - 32px));max-width:none;margin:auto;padding:0;overflow:hidden;border:1px solid #d5dee5;border-radius:20px;color:#263542;background:linear-gradient(128deg,rgba(255,255,255,.96) 0%,rgba(247,250,251,.91) 55%,rgba(222,231,239,.88) 100%);box-shadow:inset 0 1px 0 #fff,0 25px 70px -28px #172d4666;-webkit-backdrop-filter:blur(24px) saturate(1.12);backdrop-filter:blur(24px) saturate(1.12)}
-#remove-row-dialog::backdrop{background:rgba(20,34,48,.35);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-#remove-row-dialog form{position:relative;padding:34px 36px 30px;font-family:"Aptos","Segoe UI Variable","Segoe UI",sans-serif}
-#remove-row-dialog form::before{content:"";position:absolute;left:36px;top:0;width:68px;height:3px;background:linear-gradient(90deg,#a92235,#df7881);border-radius:0 0 3px 3px}
-.remove-row-kicker{display:block;margin-bottom:22px;color:#8a4551;font:700 10px/1.3 "Aptos","Segoe UI",sans-serif;letter-spacing:.17em}
-.remove-row-kicker span{padding:0 5px;color:#bac5cc}
-#remove-row-title{max-width:13ch;margin:0 0 28px;color:#253542;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-size:clamp(30px,4vw,36px);font-weight:500;line-height:1.08;letter-spacing:-.055em;text-wrap:balance}
-.remove-row-record{display:flex;align-items:baseline;gap:16px;min-height:53px;padding:12px 0;border-top:1px solid #d8e1e7;border-bottom:1px solid #d8e1e7}
-.remove-row-record span{flex:0 0 64px;color:#72818c;font:700 10px/1.4 "Aptos","Segoe UI",sans-serif;letter-spacing:.13em}
-.remove-row-record strong{min-width:0;color:#233747;font:600 18px/1.3 "Aptos Display","Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.025em;overflow-wrap:anywhere}
-#remove-row-message{max-width:36ch;margin:20px 0 0;color:#586976;font-size:14px;line-height:1.55}
-.remove-row-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:30px}
-.remove-row-actions button{min-height:44px;padding:0 20px;border:1px solid transparent;border-radius:9px;background:transparent;color:#435461;font:650 14px "Aptos","Segoe UI",sans-serif;cursor:pointer;transition:background .18s,border-color .18s,box-shadow .18s}
-.remove-row-actions button:hover{background:#e9eff2;border-color:#d4dfe5}
-.remove-row-actions button:focus-visible{outline:2px solid #a92235;outline-offset:3px}
-.remove-row-actions button[value="remove"]{min-width:116px;border-color:#972638;background:linear-gradient(145deg,#b82d43,#952235);color:#fff;box-shadow:inset 0 1px 0 #ffffff4d,0 6px 15px -9px #761829}
-.remove-row-actions button[value="remove"]:hover{background:linear-gradient(145deg,#a8263b,#821c2e);border-color:#821c2e;box-shadow:inset 0 1px 0 #ffffff3d,0 9px 20px -10px #761829}
-html[data-theme="dark"] #remove-row-dialog{border-color:#465a68;color:#f0f4f6;background:linear-gradient(125deg,rgba(42,56,68,.98),rgba(24,37,48,.96));box-shadow:inset 0 1px 0 #ffffff22,0 25px 70px -28px #000c}
-html[data-theme="dark"] .remove-row-kicker{color:#ef9aa7}
-html[data-theme="dark"] #remove-row-title,html[data-theme="dark"] .remove-row-record strong{color:#f3f6f8}
-html[data-theme="dark"] .remove-row-record{border-color:#526371}
-html[data-theme="dark"] .remove-row-record span,html[data-theme="dark"] #remove-row-message{color:#b7c6d0}
-html[data-theme="dark"] .remove-row-actions button:not([value="remove"]){color:#e6edf2}
-html[data-theme="dark"] .remove-row-actions button:not([value="remove"]):hover{background:#3d5060;border-color:#60717f}
-@media(max-width:440px){#remove-row-dialog form{padding:30px 24px 24px}#remove-row-dialog form::before{left:24px}.remove-row-actions{gap:8px}.remove-row-actions button{flex:1;padding:0 10px}}
-@media(prefers-reduced-motion:reduce){.remove-row-actions button{transition:none}}
-/* Fit both clusters into the first phone viewport. */
+/* Responsive 2x3 folder grid for phone viewports with smooth modal scroll and non-overlapping InstallApp. */
 @media(max-width:600px){
-  #region-setup-dialog{overflow:hidden;}
-  #regional-react-root{height:100%;}
-  #region-setup-dialog .regional-content{height:100%;min-height:0;padding:max(16px,env(safe-area-inset-top)) 20px max(16px,env(safe-area-inset-bottom));justify-content:center;box-sizing:border-box;}
-  #region-setup-dialog .regional-logos{gap:10px;margin-bottom:12px;}
-  #region-setup-dialog .regional-logo{width:44px;height:44px;border-radius:13px;margin-bottom:0;flex-shrink:0;}
-  #region-setup-dialog .regional-logo-divider{height:24px;}
-  #region-setup-dialog .regional-title{font-size:clamp(26px,8vw,38px);margin:0;padding:0 3px .12em;flex-shrink:0;}
-  #region-setup-dialog .regional-folders{flex-direction:column;flex-wrap:nowrap;align-items:center;gap:14px;margin:22px 0 0;flex-shrink:0;}
+  #region-setup-dialog{overflow-y:auto;overscroll-behavior:contain;}
+  #regional-react-root{min-height:100%;}
+  #region-setup-dialog .regional-content{min-height:100dvh;height:auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-sizing:border-box;}
+  #region-setup-dialog .regional-logos{gap:10px;margin-bottom:10px;}
+  #region-setup-dialog .regional-logo{width:42px;height:42px;border-radius:12px;margin-bottom:0;flex-shrink:0;}
+  #region-setup-dialog .regional-logo-divider{height:22px;}
+  #region-setup-dialog .regional-title{font-size:clamp(1.625rem,1.1rem + 3.2vw,2.35rem);margin:0;padding:0 3px .1em;flex-shrink:0;}
+  #region-setup-dialog .regional-folders{grid-template-columns:repeat(2,max-content);justify-content:center;column-gap:20px;row-gap:24px;width:100%;max-width:440px;margin:20px auto 0;flex-shrink:0;}
   #region-setup-dialog .regional-option{width:auto;}
 }
-/* A quiet installation shortcut, reserved for phone layouts. */
+/* A quiet installation shortcut, reserved for phone layouts, kept in normal flow below the grid. */
 .install-app{display:none}
 @media(max-width:600px){
-  .install-app{display:block;flex-shrink:0;margin-top:22px;max-width:100%;}
-  .install-app-shortcut{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 12px;border:1px solid #ffffffd9;border-radius:14px;background:linear-gradient(130deg,#ffffffb8,#edf0f566);box-shadow:inset 0 1px 0 #fff,0 5px 20px -14px #29374755;backdrop-filter:blur(16px);color:#56616e;font:inherit;font-size:10px;cursor:pointer;}
+  .install-app{display:flex;justify-content:center;flex-shrink:0;width:100%;margin:24px auto 0;max-width:100%;}
+  .install-app-shortcut{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 14px;border:1px solid #ffffffd9;border-radius:14px;background:linear-gradient(130deg,#ffffffb8,#edf0f566);box-shadow:inset 0 1px 0 #fff,0 5px 20px -14px #29374755;backdrop-filter:blur(16px);color:#56616e;font:inherit;font-size:11px;cursor:pointer;}
   html[data-theme="dark"] .install-app-shortcut{background:rgba(28,42,53,0.88);border-color:rgba(148,175,204,0.28);color:#edf3f8;box-shadow:inset 0 1px 0 rgba(255,255,255,0.12),0 5px 20px -14px #0000004d;}
   html[data-theme="dark"] .install-app-shortcut>svg{color:#d7e3ec;flex-shrink:0}
   html[data-theme="dark"] .install-app-action{border-left-color:rgba(255,255,255,0.2);color:#f4a28c;}
   html[data-theme="dark"] .install-app-shortcut:disabled{opacity:0.62;}
   html[data-theme="dark"] .install-app-shortcut:disabled .install-app-action{color:#9fb0c0;}
-  .install-app-action{border-left:1px solid #dce0e6;padding-left:10px;color:#9e303d;font-size:10px;font-weight:650;}
+  .install-app-action{border-left:1px solid #dce0e6;padding-left:10px;color:#9e303d;font-size:11px;font-weight:650;}
   .install-app-shortcut:focus-visible{outline:2px solid #b42331;outline-offset:4px}
-}
-@media print{.install-app{display:none!important}}
-@media(max-width:600px){
-  #region-setup-dialog .regional-content{position:relative;padding-bottom:100px;}
-  #region-setup-dialog .install-app{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:20px;right:20px;display:flex;justify-content:center;margin:0;}
   .install-app-shortcut:disabled{cursor:default;}
   .install-app-shortcut:disabled .install-app-action{color:#7f8790;}
 }
+@media print{.install-app{display:none!important}}
 
 /* Bencho's soft square uses the active theme's surface and ink. */
 #supervisor-eyes { border:0; border-radius:25%; background:var(--theme-well); }
@@ -231,3 +170,54 @@ html[data-theme="dark"] .remove-row-actions button:not([value="remove"]):hover{b
 .removal-popup[data-ending-style] {transition-duration:.3s;transition-delay:0s;transition-timing-function:cubic-bezier(.67,.17,.62,.64)}
 .removal-backdrop:is([data-starting-style],[data-ending-style]) {opacity:0}
 @media(prefers-reduced-motion:reduce){.removal-popup,.removal-backdrop{transition:none}.removal-popup:is([data-starting-style],[data-ending-style]){transform:none;filter:none}}
+
+/* Código da região: a mesma pasta do relatório, com o nome na orelha. */
+.region-code { position:fixed; inset:var(--topo,0) 0 auto; box-sizing:border-box; width:100%; max-width:none; height:var(--altura,100dvh); max-height:none; margin:0; padding:16px max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left)); border:0; overflow:hidden auto; overscroll-behavior:contain; background:transparent; color:var(--tinta); font-family:var(--letra); font-size:15px; line-height:1.4; --certo:#2f6b4c; }
+html[data-theme="dark"] .region-code { --certo:#85d2ab; }
+.region-code[open] { display:grid; }
+.region-code::backdrop { overflow:hidden; overscroll-behavior:contain; background:rgba(15,24,32,.5); animation:region-code-veu .2s ease-out both; }
+.region-code-card { box-sizing:border-box; width:min(100%,392px); margin:auto; animation:region-code-chega .32s cubic-bezier(.22,1,.36,1) both; }
+.region-code-tab { position:relative; z-index:1; display:flex; align-items:center; width:max-content; height:44px; padding:0 4px 0 24px; border-radius:16px 0 0 0; background:var(--folha); }
+.region-code-tab h1 { margin:0; font-size:20px; font-weight:700; line-height:1; letter-spacing:-.01em; white-space:nowrap; }
+.region-code-tab svg { position:absolute; top:0; left:calc(100% - 1px); width:54px; height:44px; fill:var(--folha); }
+.region-code-sheet { padding:12px 24px 16px; border-radius:0 16px 16px 16px; background:var(--folha); box-shadow:0 12px 32px rgba(23,34,44,.18); }
+.region-code-sheet p { margin:0; }
+.region-code-note { color:var(--tinta-2); }
+.region-code-field { position:relative; margin:16px 0 8px; }
+.region-code-field input { position:absolute; inset:0; z-index:1; box-sizing:border-box; width:100%; height:100%; margin:0; padding:0 12px; border:0; outline:0; background:transparent; color:transparent; caret-color:transparent; font:inherit; font-size:24px; forced-color-adjust:none; }
+.region-code-field input::selection { background:transparent; color:transparent; }
+.region-code-digits { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }
+.region-code-digits span { display:grid; place-items:center; box-sizing:border-box; height:56px; border:1px solid var(--campo); border-radius:8px; background:var(--faixa); font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; transition:background-color .16s,border-color .16s,color .16s; }
+.region-code-digits b { font:inherit; animation:region-code-cai .18s cubic-bezier(.22,1,.36,1) both; }
+.region-code-field input:focus + .region-code-digits [data-atual] { border-color:var(--acao); box-shadow:0 0 0 1px var(--acao); }
+.region-code-field input:focus + .region-code-digits [data-atual]::after { content:""; width:2px; height:24px; border-radius:1px; background:var(--acao); animation:region-code-cursor 1.1s steps(1) infinite; }
+.region-code-message { min-height:21px; color:var(--perigo); }
+.region-code-actions { display:flex; justify-content:space-between; gap:8px; margin:8px 0 0 -12px; }
+.region-code-actions button { min-height:44px; padding:0 12px; border:0; border-radius:8px; background:transparent; color:var(--tinta-2); font:inherit; font-weight:700; cursor:pointer; touch-action:manipulation; }
+.region-code-actions button:hover { background:var(--faixa); color:var(--tinta); }
+.region-code-actions button:focus-visible { outline:2px solid var(--foco); outline-offset:2px; }
+.region-code-actions .region-code-retry { padding:0 16px; background:var(--acao); color:var(--sobre-acao); }
+.region-code-actions .region-code-retry:hover { background:color-mix(in srgb,var(--acao) 88%,var(--tinta)); color:var(--sobre-acao); }
+/* Conferindo: uma onda passa pelas casas. O aviso escrito só aparece se demorar. */
+.region-code[data-fase="conferindo"] .region-code-digits span { animation:region-code-onda .9s calc(var(--casa)*80ms) ease-in-out infinite; }
+.region-code[data-fase="conferindo"] .region-code-message { color:var(--tinta-2); animation:region-code-veu .2s .4s both; }
+.region-code[data-fase="errado"] .region-code-digits { animation:region-code-nega .36s ease-in-out; }
+.region-code[data-fase="errado"] .region-code-digits span { border-color:var(--perigo); }
+/* Certo: as casas acendem em sequência e o cartão entra na pasta, que se abre logo depois. */
+.region-code:is([data-fase="certo"],[data-fase="entra"]) .region-code-digits span { border-color:var(--certo); background:color-mix(in srgb,var(--certo) 16%,var(--folha)); color:var(--certo); transition-delay:calc(var(--casa)*45ms); }
+.region-code:is([data-fase="certo"],[data-fase="entra"]) .region-code-message { color:var(--certo); }
+.region-code[data-fase="entra"] .region-code-card { animation:region-code-entra .26s cubic-bezier(.5,0,.75,.4) both; }
+.region-code[data-fase="entra"]::backdrop { animation:region-code-veu-sai .26s ease-in both; }
+@keyframes region-code-veu { from { opacity:0 } }
+@keyframes region-code-veu-sai { to { opacity:0 } }
+@keyframes region-code-chega { from { opacity:0; transform:translateY(16px) scale(.97) } }
+@keyframes region-code-cai { from { opacity:0; transform:translateY(-14px) } }
+@keyframes region-code-cursor { 50% { opacity:0 } }
+@keyframes region-code-onda { 30% { transform:translateY(-4px); border-color:var(--acao) } 60% { transform:none } }
+@keyframes region-code-nega { 20%,60% { transform:translateX(-7px) } 40%,80% { transform:translateX(7px) } }
+@keyframes region-code-entra { 60% { opacity:1 } to { opacity:0; transform:translate(var(--ate-x,0),var(--ate-y,-24px)) scale(.3) } }
+@media(max-width:600px) { .region-code-sheet { padding-inline:20px } .region-code-tab { padding-left:20px } .region-code-digits { gap:6px } }
+/* Teclado aberto em tela baixa ou celular deitado. */
+@media(max-height:420px) { .region-code { padding-block:8px } .region-code-field { margin-top:8px } .region-code-digits span { height:48px } }
+@media(prefers-reduced-motion:reduce) { .region-code,.region-code *,.region-code *::after,.region-code::backdrop { animation:none!important; transition:none!important } }
+@media print { .region-code { display:none!important } }

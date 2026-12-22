@@ -5,7 +5,15 @@
   const $ = id => document.getElementById(id);
   const weatherData = window.MetroWeatherData;
   if (!weatherData) return;
-  const cacheKeys = { METRO: 'metro-weather-current-v5', BH: 'bh-weather-current-v2' };
+  const cacheKeys = {
+    BH: 'bh-weather-current-v2',
+    METRO: 'metro-weather-current-v5',
+    OESTE: 'oeste-weather-current-v1',
+    'NORTE/LESTE': 'norte-leste-weather-current-v1',
+    SUL: 'sul-weather-current-v1',
+    'ZONA DA MATA': 'zona-da-mata-weather-current-v1',
+  };
+  const validRegions = Object.keys(cacheKeys);
   const cacheTtl = 5 * 60 * 1000;
   const staleLimit = 10 * 60 * 1000;
   const refreshEvery = 5 * 60 * 1000;
@@ -23,8 +31,10 @@
   const number = (value, digits = 0) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
     ? new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(Number(value)) : '—';
   const resolveRegion = candidate => {
-    const value = candidate || document.body?.dataset?.region || $('region-select')?.value;
-    return value === 'BH' ? 'BH' : 'METRO';
+    const raw = candidate || document.body?.dataset?.region || $('region-select')?.value;
+    if (typeof weatherData.normalizeRegion === 'function') return weatherData.normalizeRegion(raw);
+    const value = String(raw || '').trim().toUpperCase();
+    return validRegions.includes(value) ? value : 'METRO';
   };
   let activeRegion = resolveRegion();
   let lastLoadedAt = 0;
@@ -77,7 +87,7 @@
     const observations = cities.map(city => {
       const valid = Number.isFinite(city.precipitation);
       const [condition, type] = conditionFor(city.current.weather_code);
-      const icon = type === 'storm' ? 'bolt' : city.precipitation > 0 || ['rain','drizzle','snow'].includes(type) ? 'rain' : type === 'sun' ? 'sun' : 'cloud';
+      const icon = ['storm','drizzle','snow'].includes(type) ? type : city.precipitation > 0 ? 'rain' : type;
       return {name:city.name, precipitation:city.precipitation, temperature:valid ? city.current.temperature_2m : null,
         condition:valid ? condition : 'Sem dados atuais', icon:valid ? icon : 'cloud'};
     });

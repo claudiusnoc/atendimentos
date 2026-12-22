@@ -16,8 +16,8 @@ const files = [
   'report-dashboard.js', 'table-order.js', 'weather-data.js',
   'weather-widget.js', 'mobile-report.js', 'theme-mode.js',
   'supabase-config.js',
-  'eqs_engenharia_logo.jpg', 'site-critico-icon.png',
-  'em-deslocamento-icon.png', 'gmg-acoplado-icon-side.png',
+  'eqs_engenharia_logo.jpg', 'folha.css',
+  'folha.js', 'export-report.js', 'export-report.css',
 ];
 
 await rm(output, { recursive: true, force: true });

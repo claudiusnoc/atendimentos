@@ -1,17 +1,25 @@
 const keys = ["site", "priority", "quantity", "technician", "base", "failure", "status", "notes"];
 const storageKey = "atendimentos.grid.v5";
 const regionStorageKey = "atendimentos.region.v1";
+const VALID_REGIONS = ["BH", "METRO", "OESTE", "NORTE/LESTE", "SUL", "ZONA DA MATA"];
+function parseValidRegion(value) {
+  const normalized = String(value || "").trim().toUpperCase();
+  return VALID_REGIONS.includes(normalized) ? normalized : null;
+}
+function normalizeRegion(value) {
+  return parseValidRegion(value) || "METRO";
+}
 const isClaroMode =
   window.location.pathname.toLowerCase().startsWith("/claro") ||
   new URLSearchParams(window.location.search).get("modo")?.toLowerCase() === "claro";
 document.body.dataset.viewerMode = isClaroMode ? "claro" : "supervisor";
 let activeRegion = (() => {
-  try { return localStorage.getItem(regionStorageKey) === "BH" ? "BH" : "METRO"; }
+  try { return normalizeRegion(localStorage.getItem(regionStorageKey)); }
   catch { return "METRO"; }
 })();
 document.body.dataset.region = activeRegion;
 function notifyActiveRegion(region = activeRegion) {
-  const normalized = region === "BH" ? "BH" : "METRO";
+  const normalized = normalizeRegion(region);
   document.body.dataset.region = normalized;
   window.dispatchEvent(new CustomEvent("tempest:region-change", { detail: { region: normalized } }));
   window.RegionalWeather?.setRegion?.(normalized);
@@ -20,9 +28,43 @@ const authRecoveryRequested = !isClaroMode && new URLSearchParams(window.locatio
 const cloudConfig = window.ATENDIMENTOS_SUPABASE;
 const cloudOptions = window.ATENDIMENTOS_OPTIONS;
 const cloudRequested = Boolean(cloudConfig?.url && cloudConfig?.key);
-const cloudClient = cloudConfig?.url && cloudConfig?.key && window.supabase?.createClient
-  ? window.supabase.createClient(cloudConfig.url, cloudConfig.key, { auth: { autoRefreshToken: !isClaroMode, persistSession: !isClaroMode, detectSessionInUrl: !isClaroMode } })
-  : null;
+const createCloudClient = (auth = {}) => window.supabase.createClient(cloudConfig.url, cloudConfig.key, { auth: { autoRefreshToken: !isClaroMode, persistSession: !isClaroMode, detectSessionInUrl: !isClaroMode, ...auth } });
+// Um código por região. BH e METRO são a conta de sempre, na chave de sempre (quem está conectado segue).
+// As outras quatro têm conta própria; o código de cada uma é a senha dela no Supabase Auth.
+// Os e-mails daqui e os de supabase/codigos-por-regiao-ida.sql precisam ser iguais.
+const SHARED_EMAIL = "claudius.rangel@eqsengenharia.com.br";
+const REGION_ACCOUNTS = {
+  "BH": SHARED_EMAIL,
+  "METRO": SHARED_EMAIL,
+  "OESTE": "oeste@tempest.invalid",
+  "NORTE/LESTE": "norte-leste@tempest.invalid",
+  "SUL": "sul@tempest.invalid",
+  "ZONA DA MATA": "zona-da-mata@tempest.invalid",
+};
+const sharedClient = cloudConfig?.url && cloudConfig?.key && window.supabase?.createClient ? createCloudClient() : null;
+const accountClients = new Map(); // e-mail -> cliente
+const accountUsers = new Map(); // e-mail -> usuário com sessão neste aparelho
+if (sharedClient) {
+  accountClients.set(SHARED_EMAIL, sharedClient);
+  if (!isClaroMode) for (const [region, email] of Object.entries(REGION_ACCOUNTS)) {
+    if (accountClients.has(email)) continue;
+    const slug = region.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    accountClients.set(email, createCloudClient({ storageKey: `tempest.sessao.${slug}.v1`, detectSessionInUrl: false }));
+  }
+}
+// Cliente da conta da regional aberta. Trocar só com o realtime desligado e nada pendente.
+let cloudClient = sharedClient;
+const accountOf = region => REGION_ACCOUNTS[normalizeRegion(region)];
+const regionUnlocked = region => isClaroMode || !cloudRequested || accountUsers.has(accountOf(region));
+function useRegionAccount(region) {
+  if (isClaroMode || !sharedClient) return;
+  cloudClient = accountClients.get(accountOf(region));
+  cloudUser = accountUsers.get(accountOf(region)) || null;
+}
+// A última regional aberta nesta aba: BH/METRO e cada uma das outras podem estar em abas diferentes.
+const tabRegionKey = "tempest.regional-da-aba.v1";
+const readTabRegion = () => { try { return parseValidRegion(sessionStorage.getItem(tabRegionKey)); } catch { return null; } };
+const rememberTabRegion = region => { try { sessionStorage.setItem(tabRegionKey, region); } catch { /* Só perde a volta automática. */ } };
 const canReadCloud = () => Boolean(cloudClient && (cloudUser || isClaroMode));
 const reportCacheKey = () => cloudClient ? `atendimentos.cloud.grid.v2.${activeRegion}` : (activeRegion === "METRO" ? storageKey : `${storageKey}.${activeRegion}`);
 const body = document.querySelector("#records");
@@ -57,10 +99,15 @@ let technicianBases = {};
 let technicianChoices = [];
 let referenceSiteBases = {};
 function applyRegionalTechnicians(options) {
-  const preset = cloudClient ? options : window.ATENDIMENTOS_TECHNICIANS?.[activeRegion];
-  technicianChoices = preset?.technicians || [];
-  technicianBases = preset?.technicianBases || {};
-  referenceSiteBases = cloudClient ? preset?.siteBases || {} : window.ATENDIMENTOS_SITE_BASES || {};
+  const fallbackPreset = window.ATENDIMENTOS_TECHNICIANS?.[activeRegion] || {};
+  const hasCloudTechnicians = Array.isArray(options?.technicians) && options.technicians.length > 0;
+  technicianChoices = hasCloudTechnicians ? options.technicians : (fallbackPreset.technicians || []);
+  technicianBases = (options?.technicianBases && Object.keys(options.technicianBases).length)
+    ? options.technicianBases
+    : (fallbackPreset.technicianBases || {});
+  referenceSiteBases = (options?.siteBases && Object.keys(options.siteBases).length)
+    ? options.siteBases
+    : (window.ATENDIMENTOS_SITE_BASES || {});
 }
 let sortState = { key: "", direction: 1 };
 let draggedRow = null;
@@ -89,6 +136,21 @@ const syncTabId = (() => {
 })();
 const draftKey = () => `${reportCacheKey()}.${cloudUser?.id}.${syncTabId}.pending.v2`;
 const cacheKey = () => `${reportCacheKey()}.${cloudUser?.id || (isClaroMode ? "claro" : "local")}.confirmed.v2`;
+// Antes dos códigos por região, o que se fazia nestas regionais ficava guardado na conta de BH/METRO.
+// Na primeira abertura com a conta nova, o que não foi enviado (e a cópia local) passa para ela.
+function adoptSharedStorage() {
+  const shared = accountUsers.get(SHARED_EMAIL);
+  if (!shared || !cloudUser || cloudUser.id === shared.id) return;
+  for (const suffix of [`${syncTabId}.pending.v2`, "confirmed.v2"]) {
+    const from = `${reportCacheKey()}.${shared.id}.${suffix}`, to = `${reportCacheKey()}.${cloudUser.id}.${suffix}`;
+    try {
+      const value = localStorage.getItem(from), current = localStorage.getItem(to);
+      if (value === null || value === "[]" || (current !== null && current !== "[]")) continue;
+      localStorage.setItem(to, value);
+      localStorage.removeItem(from);
+    } catch { /* Sem armazenamento, o antigo fica onde está. */ }
+  }
+}
 function persistDraft() {
   if (isClaroMode || !cloudUser) return;
   try { localStorage.setItem(draftKey(), JSON.stringify([...pendingChanges])); }
@@ -115,28 +177,30 @@ function scheduleRealtimeRefresh() {
 }
 function subscribeRealtime(region) {
   if (!canReadCloud() || typeof cloudClient.channel !== "function") return;
-  if (realtimeChannel && realtimeRegion === region) return;
+  const normalized = normalizeRegion(region);
+  if (realtimeChannel && realtimeRegion === normalized) return;
   unsubscribeRealtime();
-  realtimeRegion = region;
+  realtimeRegion = normalized;
+  const regionSlug = normalized.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
   const generation = sessionGeneration;
   try {
     realtimeChannel = cloudClient
-      .channel(`atendimentos-${region}-${syncTabId}`)
+      .channel(`atendimentos-${regionSlug}-${syncTabId}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "atendimentos", filter: `region=eq.${region}` },
+        { event: "*", schema: "public", table: "atendimentos", filter: `region=eq.${normalized}` },
         () => {
-          if (generation !== sessionGeneration || region !== activeRegion) return;
+          if (generation !== sessionGeneration || normalized !== activeRegion) return;
           scheduleRealtimeRefresh();
         }
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "regional_turnos", filter: `region=eq.${region}` },
+        { event: "*", schema: "public", table: "regional_turnos", filter: `region=eq.${normalized}` },
         (payload) => {
-          if (generation !== sessionGeneration || region !== activeRegion) return;
+          if (generation !== sessionGeneration || normalized !== activeRegion) return;
           const nextSupervisor = payload?.new?.supervisor;
-          if (nextSupervisor) applySupervisorSelection(region, nextSupervisor, { persistLocal: true });
+          if (nextSupervisor) applySupervisorSelection(normalized, nextSupervisor, { persistLocal: true });
         }
       )
       .subscribe();
@@ -185,8 +249,53 @@ const technicianToken = (value) => value.normalize("NFD").replace(/[\u0300-\u036
 const priorityToken = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, "-");
 const paintPriority = (input) => { input.dataset.priority = priorityToken(input.value); };
 const statusToken = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-const paintStatus = (input) => { input.dataset.status = statusToken(input.value); };
-const paintFailure = (input) => { input.dataset.failure = statusToken(input.value); };
+// Free text in Falha and Status. Shared with the mobile report through window.*.
+const CUSTOM_TEXT_LIMIT = 40;
+const foldText = (value) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const registeredChoices = (kind) => {
+  const loaded = kind === "status" ? statusChoices : failureChoices;
+  return loaded?.length ? loaded : (kind === "status" ? cloudOptions?.statuses : cloudOptions?.failures) || [];
+};
+const registeredMatch = (value, kind) => {
+  const folded = foldText(value);
+  return folded ? registeredChoices(kind).find((choice) => foldText(choice) === folded) : undefined;
+};
+const isCustomText = (value, kind) => Boolean(foldText(value)) && registeredChoices(kind).length > 0 && !registeredMatch(value, kind);
+const canonicalText = (value, kind) => registeredMatch(value, kind)
+  ?? String(value ?? "").replace(/\s+/g, " ").trim().toLocaleUpperCase("pt-BR").slice(0, CUSTOM_TEXT_LIMIT).trimEnd();
+window.isCustomStatus = (value) => isCustomText(value, "status");
+window.isCustomFailure = (value) => isCustomText(value, "failure");
+window.canonicalStatus = (value) => canonicalText(value, "status");
+window.canonicalFailure = (value) => canonicalText(value, "failure");
+const customNotes = { status: "Status não cadastrado", failure: "Falha não cadastrada" };
+function customNoteId(kind) {
+  const id = `custom-${kind}-note`;
+  if (!document.getElementById(id)) {
+    const element = Object.assign(document.createElement("span"), { id, className: "sr-only", textContent: customNotes[kind] });
+    document.body.append(element);
+  }
+  return id;
+}
+// A custom value never borrows the colour of a registered one, even if the tokens collide.
+const paintChoice = (input, kind) => {
+  const custom = isCustomText(input.value, kind);
+  input.dataset[kind] = custom ? "nao-cadastrado" : statusToken(input.value);
+  if (custom) {
+    input.dataset.custom = "true";
+    input.title = customNotes[kind];
+    input.setAttribute("aria-describedby", customNoteId(kind));
+  } else if (input.dataset.custom) {
+    delete input.dataset.custom;
+    input.removeAttribute("title");
+    input.removeAttribute("aria-describedby");
+  }
+};
+const paintStatus = (input) => paintChoice(input, "status");
+const paintFailure = (input) => paintChoice(input, "failure");
+function repaintChoices() {
+  body.querySelectorAll(".status-input").forEach(paintStatus);
+  body.querySelectorAll(".failure-input").forEach(paintFailure);
+}
 async function getCloudRows() {
   const { data, error } = await cloudClient.from("atendimentos")
     .select(ReportSync.select)
@@ -210,10 +319,18 @@ const request = async (url) => {
   if (url.startsWith("/api/report")) return { rows: await getCloudRows() };
   if (url.startsWith("/api/sites?q=")) {
     const query = new URL(url, location.origin).searchParams.get("q")?.trim().toUpperCase();
-    if (!query) return { items: [] };
-    const { data, error } = await cloudClient.from("tipologia_sites").select("site").ilike("site", `%${query}%`).order("site").limit(16);
-    if (error) throw error;
-    return { items: (data || []).map((row) => row.site) };
+    if (!query) return { items: [], details: [] };
+    // Whole plant, never filtered by region. Codes that start with the query come first.
+    const pattern = query.replace(/[\\%_]/g, "\\$&");
+    const find = (like) => cloudClient.from("tipologia_sites").select("site,dados").eq("source_current", true).ilike("site", like).order("site").limit(16);
+    const results = await Promise.all([find(`${pattern}%`), find(`%${pattern}%`)]);
+    const failed = results.find((result) => result.error);
+    if (failed) throw failed.error;
+    const rows = [...new Map(results.flatMap((result) => result.data || []).map((row) => [row.site, row])).values()].slice(0, 16);
+    return {
+      items: rows.map((row) => row.site),
+      details: rows.map((row) => ({ site: row.site, base: row.dados?.["Base Técnica"] || "", cluster: row.dados?.["Cluster EQS"] || "" })),
+    };
   }
   if (url.startsWith("/api/sites/")) {
     const siteCode = decodeURIComponent(url.split("/").at(-1));
@@ -508,7 +625,11 @@ function suggestSites(input) {
     try {
       const result = await request(`/api/sites?q=${encodeURIComponent(query)}`);
       if (siteSuggestionRequests.get(input) !== requestId || normalizeSite(input.value) !== query) return;
-      siteSuggestions.set(input, (result.items || []).map(site => ({ value: site, label: site })));
+      const details = new Map((Array.isArray(result.details) ? result.details : []).map(item => [item.site, item]));
+      siteSuggestions.set(input, (result.items || []).map(site => {
+        const { base, cluster } = details.get(site) || {};
+        return { value: site, label: site, hint: [base, cluster].map(text => (text && !["N/A", "-"].includes(text) ? text : "")) };
+      }));
       cellOptions.setEmptyMessage(input, "");
       cellOptions.refresh(input);
     } catch {
@@ -518,6 +639,58 @@ function suggestSites(input) {
     }
   }, 180);
   siteSuggestionTimers.set(input, timer);
+}
+function fitField(input) {
+  input.style.height = "26px";
+  if (input.offsetWidth) input.style.height = `${Math.max(26, input.scrollHeight + 2)}px`;
+}
+// Falha and Status: typing only filters; Enter or leaving the field saves, Esc restores.
+function bindChoiceField(input, kind) {
+  let committed = input.value;
+  let selectOnRelease = false;
+  const cell = input.closest("td");
+  const paint = () => paintChoice(input, kind);
+  const commit = () => {
+    if (input.value !== committed) input.value = canonicalText(input.value, kind);
+    committed = input.value;
+    paint();
+    sync();
+  };
+  input.maxLength = CUSTOM_TEXT_LIMIT;
+  input.addEventListener("focus", () => {
+    committed = input.value;
+    // Hold the row height while the editor floats above the columns.
+    cell.style.height = `${cell.offsetHeight}px`;
+    cell.classList.add("is-editing");
+    fitField(input);
+    input.select();
+    selectOnRelease = true;
+  });
+  input.addEventListener("mouseup", event => {
+    if (selectOnRelease) event.preventDefault();
+    selectOnRelease = false;
+  });
+  input.addEventListener("blur", () => {
+    cell.classList.remove("is-editing");
+    cell.style.height = "";
+    if (input.value !== committed) commit();
+    fitField(input);
+  });
+  input.addEventListener("input", () => {
+    if (document.activeElement === input) { fitField(input); return; }
+    // Values written by the mobile editor arrive here without focus.
+    paint();
+    sync();
+  });
+  input.addEventListener("change", commit);
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) event.preventDefault();
+    if (event.key !== "Escape" || input.value === committed) return;
+    event.preventDefault();
+    input.value = committed;
+    fitField(input);
+    input.select();
+  });
 }
 function createRow(record = {}) {
   const fragment = template.content.cloneNode(true);
@@ -551,6 +724,7 @@ function createRow(record = {}) {
       input.disabled = true;
       return;
     }
+    if (key === 'failure' || key === 'status') { bindChoiceField(input, key); return; }
     if (key === 'notes') input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); input.blur(); } });
     ["input", "change"].forEach((event) => input.addEventListener(event, () => {
       if (key === 'site') row.dataset.validSite = '';
@@ -571,8 +745,8 @@ function createRow(record = {}) {
     return;
   }
   cellOptions.attach(rowFields.technician, () => technicianChoices, { freeText: true, blurOnCommit: true });
-  cellOptions.attach(rowFields.failure, () => failureChoices, { freeText: true, blurOnCommit: true });
-  cellOptions.attach(rowFields.status, () => statusChoices, { kind: "status" });
+  cellOptions.attach(rowFields.failure, () => failureChoices, { freeText: true, blurOnCommit: true, formatCustom: (text) => canonicalText(text, "failure") });
+  cellOptions.attach(rowFields.status, () => statusChoices, { kind: "status", freeText: true, blurOnCommit: true, formatCustom: (text) => canonicalText(text, "status") });
   let siteLookupSequence = 0;
   siteSuggestions.set(rowFields.site, []);
   cellOptions.attach(rowFields.site, () => siteSuggestions.get(rowFields.site) || [], {
@@ -621,7 +795,7 @@ function createRow(record = {}) {
       if (lookupSequence !== siteLookupSequence || normalizeSite(rowFields.site.value) !== code || !row.isConnected) return;
       row.dataset.validSite = "true";
       row.dataset.resolvedSite = code;
-      rowFields.priority.value = site.priority || "";
+      rowFields.priority.value = String(site.priority || "").toLocaleUpperCase("pt-BR");
       paintPriority(rowFields.priority);
       rowFields.quantity.value = site.quantity || "";
       const referenceBase = site.dados?.['Base Técnica'] || site.base || referenceSiteBases[code];
@@ -680,23 +854,17 @@ body.addEventListener("drop", event => {
   clearRowDrag();
 });
 body.addEventListener("dragend", clearRowDrag);
-function exportCsv() {
-  const lines = [...body.rows].map(read).filter((row) => Object.values(row).some(Boolean));
-  if (!lines.length) { note.textContent = "Inclua ao menos uma instalação antes de exportar."; return; }
-  const headers = ["ESTAÇÃO", "PRIORIDADE", "ESTAÇÕES QUE CARREGA", "TÉCNICO", "BASE TÉCNICA", "FALHA", "STATUS", "OBSERVAÇÃO"];
-  const quote = (value) => `"${String(value || "").replaceAll('"', '""')}"`;
-  const csv = [headers, ...lines.map((row) => keys.map((key) => row[key]))].map((line) => line.map(quote).join(";")).join("\n");
-  const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type:"text/csv;charset=utf-8" }));
-  const link = Object.assign(document.createElement("a"), { href:url, download:"relatorio-atendimentos.csv" }); link.click(); URL.revokeObjectURL(url);
-}
-
-document.querySelector("#add-row-button").addEventListener("click", () => {
+function addRow() {
   if (isClaroMode) return;
   window.reportDashboard?.clear();
   createRow();
   sync();
-  body.lastElementChild.querySelector(".site-input").focus();
-});
+  const row = body.lastElementChild;
+  row.classList.add("is-new");
+  row.addEventListener("animationend", () => row.classList.remove("is-new"), { once: true });
+  row.querySelector(".site-input").focus();
+}
+document.querySelector("#add-row-button").addEventListener("click", addRow);
 const supervisorPicker = document.querySelector("#shift-supervisor");
 const regionPicker = document.querySelector("#region-select");
 const regionPreferenceKey = userId => `atendimentos.region.user.v1.${userId}`;
@@ -707,73 +875,104 @@ function showRegionalSelection() {
   // Keep initial dialog focus off the first folder: focus-within expands it.
   regionSetupDialog.focus({ preventScroll: true });
 }
-let regionSetupUserId = null;
 const supervisorProfiles = {
-  METRO: [{ value: "CLAUDIUS IGOR", label: "Claudius Igor" }, { value: "LEANDRO MENEZES", label: "Leandro Menezes" }],
-  BH: [{ value: "RAFAEL PORTO", label: "Rafael Porto" }, { value: "RENATO PARREIRAS", label: "Renato Parreiras" }],
+  METRO: [
+    { value: "CLAUDIUS IGOR", label: "Claudius Igor", role: "Supervisor operacional" },
+    { value: "LEANDRO MENEZES", label: "Leandro Menezes", role: "Supervisor operacional" },
+  ],
+  BH: [
+    { value: "RAFAEL PORTO", label: "Rafael Porto", role: "Supervisor operacional" },
+    { value: "RENATO PARREIRAS", label: "Renato Parreiras", role: "Supervisor operacional" },
+  ],
+  OESTE: [
+    { value: "ARTHUR GOMES", label: "Arthur Gomes", role: "Supervisor operacional" },
+    { value: "DIEGO JOSÉ", label: "Diego José", role: "Coordenador operacional" },
+  ],
+  "NORTE/LESTE": [
+    { value: "PAULO DE FREITAS", label: "Paulo de Freitas", role: "Supervisor operacional" },
+    { value: "AGNO CHRISTIAN", label: "Agno Christian", role: "Coordenador operacional" },
+  ],
+  SUL: [
+    { value: "ADRIANO FRANCISCO", label: "Adriano Francisco", role: "Supervisor operacional" },
+    { value: "MATEUS DE CARVALHO", label: "Mateus de Carvalho", role: "Coordenador operacional" },
+  ],
+  "ZONA DA MATA": [
+    { value: "MARCELO MIRANDA", label: "Marcelo Miranda", role: "Supervisor operacional" },
+    { value: "ÉDER AUGUSTO", label: "Éder Augusto", role: "Coordenador operacional" },
+  ],
 };
-function setDisplayedSupervisorName(name) {
+function setDisplayedSupervisorName(name, role = "Supervisor operacional") {
   const desktopName = document.querySelector("#supervisor-name");
   if (desktopName) desktopName.textContent = name;
+  const roleElement = document.querySelector(".supervisor-role");
+  if (roleElement) roleElement.textContent = role || "Supervisor operacional";
   const mobileName = document.querySelector("#mobile-supervisor-name");
   if (mobileName) mobileName.textContent = name;
 }
 function applySupervisorSelection(region, value, { persistLocal = false } = {}) {
-  const list = supervisorProfiles[region] || supervisorProfiles.METRO;
+  const normalized = normalizeRegion(region);
+  const list = supervisorProfiles[normalized] || supervisorProfiles.METRO;
   const chosen = list.find(person => person.value === value) || list[0];
-  if (region === activeRegion) {
+  if (normalized === activeRegion) {
     supervisorPicker.value = chosen.value;
     if (supervisorPicker.selectedOptions[0]) supervisorPicker.selectedOptions[0].dataset.displayName = chosen.label;
     cellOptions.sync(supervisorPicker);
-    setDisplayedSupervisorName(chosen.label);
+    setDisplayedSupervisorName(chosen.label, chosen.role);
   }
   if (persistLocal) {
-    try { localStorage.setItem(`atendimentos.shift-supervisor.${region}.v1`, chosen.value); } catch { /* Ignore storage errors. */ }
+    try { localStorage.setItem(`atendimentos.shift-supervisor.${normalized}.v1`, chosen.value); } catch { /* Ignore storage errors. */ }
   }
 }
 async function syncSupervisorFromCloud(region) {
   if (!canReadCloud()) return;
+  const normalized = normalizeRegion(region);
   try {
     const { data, error } = await cloudClient
       .from("regional_turnos")
       .select("supervisor")
-      .eq("region", region)
+      .eq("region", normalized)
       .maybeSingle();
-    if (!error && data?.supervisor) applySupervisorSelection(region, data.supervisor, { persistLocal: true });
+    if (!error && data?.supervisor) applySupervisorSelection(normalized, data.supervisor, { persistLocal: true });
   } catch { /* Optional table; falls back cleanly to local selection. */ }
 }
 async function saveSupervisorToCloud(region, supervisorValue) {
   if (isClaroMode || !cloudClient || !cloudUser) return;
+  const normalized = normalizeRegion(region);
   try {
     await cloudClient
       .from("regional_turnos")
-      .upsert({ region, supervisor: supervisorValue }, { onConflict: "region" });
+      .upsert({ region: normalized, supervisor: supervisorValue }, { onConflict: "region" });
   } catch { /* Optional table; local selection remains active. */ }
 }
 function renderSupervisorProfile(region) {
-  const profileKey = `atendimentos.shift-supervisor.${region}.v1`;
+  const normalized = normalizeRegion(region);
+  const list = supervisorProfiles[normalized] || supervisorProfiles.METRO;
+  const profileKey = `atendimentos.shift-supervisor.${normalized}.v1`;
   let selected = "";
   try {
-    selected = localStorage.getItem(profileKey) || (region === "METRO" ? localStorage.getItem("atendimentos.shift-supervisor.v1") : "") || "";
+    selected = localStorage.getItem(profileKey) || (normalized === "METRO" ? localStorage.getItem("atendimentos.shift-supervisor.v1") : "") || "";
   } catch { /* The first supervisor is used for this session. */ }
-  supervisorPicker.replaceChildren(...supervisorProfiles[region].map(person => new Option(person.label, person.value)));
-  supervisorPicker.value = supervisorProfiles[region].some(person => person.value === selected) ? selected : supervisorProfiles[region][0].value;
-  const label = supervisorProfiles[region].find(person => person.value === supervisorPicker.value).label;
-  supervisorPicker.options[supervisorPicker.selectedIndex].dataset.displayName = label;
+  supervisorPicker.replaceChildren(...list.map(person => new Option(person.label, person.value)));
+  supervisorPicker.value = list.some(person => person.value === selected) ? selected : list[0].value;
+  const chosen = list.find(person => person.value === supervisorPicker.value) || list[0];
+  if (supervisorPicker.options[supervisorPicker.selectedIndex]) {
+    supervisorPicker.options[supervisorPicker.selectedIndex].dataset.displayName = chosen.label;
+  }
   cellOptions.sync(supervisorPicker);
-  setDisplayedSupervisorName(label);
-  if (canReadCloud()) void syncSupervisorFromCloud(region);
+  setDisplayedSupervisorName(chosen.label, chosen.role);
+  if (canReadCloud()) void syncSupervisorFromCloud(normalized);
 }
 function readUserRegion(userId) {
   try {
-    const region = localStorage.getItem(regionPreferenceKey(userId));
-    return region === "BH" || region === "METRO" ? region : null;
+    return parseValidRegion(localStorage.getItem(regionPreferenceKey(userId)));
   } catch { return null; }
 }
 function applyActiveRegion(region) {
-  const nextRegion = region === "BH" ? "BH" : "METRO";
+  const nextRegion = normalizeRegion(region);
   if (activeRegion !== nextRegion) { removedRowsUndo.length = 0; removedRowsRedo.length = 0; }
   activeRegion = nextRegion;
+  useRegionAccount(activeRegion);
+  applyRegionalTechnicians();
   regionPicker.value = activeRegion;
   cellOptions.sync(regionPicker);
   renderSupervisorProfile(activeRegion);
@@ -788,57 +987,92 @@ function readWorkspaceView() {
 function saveWorkspaceView(view) {
   try { sessionStorage.setItem(workspaceViewKey(), view); } catch { /* Navigation still works without storage. */ }
 }
-let authEntryPending = null;
-let explicitLogin = false;
-async function enterAuthenticatedUser(user) {
-  if (authEntryPending) return authEntryPending;
-  if (cloudUser?.id === user.id && (cloudLoaded || regionSetupUserId === user.id)) return;
-  const generation = sessionGeneration;
-  cloudUser = user;
-  const chooseRegion = explicitLogin || readWorkspaceView() !== "report" || !readUserRegion(user.id);
-  explicitLogin = false;
-  authEntryPending = (async () => {
-    const screen = document.querySelector("#auth-screen");
-    const visible = !screen.hidden;
-    if (visible) {
-      screen.dataset.phase = "leaving";
-      screen.setAttribute("aria-busy", "true");
-      document.querySelector("#auth-message").textContent = "Acesso confirmado";
-      await new Promise(resolve => setTimeout(resolve, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 460));
-    }
-    if (generation !== sessionGeneration) return;
-    if (chooseRegion) {
-      saveWorkspaceView("regions");
-      regionSetupUserId = user.id;
-      body.replaceChildren();
-      document.body.dataset.auth = "locked";
-      document.querySelector("#region-setup-message").textContent = "";
-      showRegionalSelection();
-      screen.hidden = true;
-    } else {
-      regionSetupUserId = null;
-      applyActiveRegion(readUserRegion(user.id));
-      await loadReport();
-      if (generation !== sessionGeneration) return;
-      document.body.dataset.auth = "ready";
-      document.querySelector("#signout-button").hidden = !cloudClient || isClaroMode;
-      screen.hidden = true;
-      document.body.dataset.regionalTransition = "entering";
-      setTimeout(() => delete document.body.dataset.regionalTransition, 750);
-    }
-    delete screen.dataset.phase;
-    screen.removeAttribute("aria-busy");
-  })();
-  try { await authEntryPending; } finally { authEntryPending = null; }
+// Tira a tela de código com o "Acesso confirmado" de sempre.
+async function leaveCodeScreen() {
+  const screen = document.querySelector("#auth-screen");
+  if (screen.hidden) return;
+  screen.dataset.phase = "leaving";
+  screen.setAttribute("aria-busy", "true");
+  document.querySelector("#auth-message").textContent = "Acesso confirmado";
+  await new Promise(resolve => setTimeout(resolve, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 460));
+  screen.hidden = true;
+  delete screen.dataset.phase;
+  screen.removeAttribute("aria-busy");
 }
+// As pastas aparecem sem código; o código é pedido por regional.
+function showFolders() {
+  saveWorkspaceView("regions");
+  body.replaceChildren();
+  cloudLoaded = false;
+  document.body.dataset.auth = "locked";
+  document.querySelector("#auth-screen").hidden = true;
+  document.querySelector("#signout-button").hidden = true;
+  document.querySelector("#region-setup-message").textContent = "";
+  showRegionalSelection();
+}
+async function openSavedReport(region) {
+  const generation = sessionGeneration;
+  applyActiveRegion(region);
+  await loadReport();
+  if (generation !== sessionGeneration) return;
+  document.body.dataset.auth = "ready";
+  document.querySelector("#signout-button").hidden = !cloudClient || isClaroMode;
+  document.body.dataset.regionalTransition = "entering";
+  setTimeout(() => delete document.body.dataset.regionalTransition, 750);
+}
+const hasUnsentWork = () => Boolean(pendingChanges.size || cloudSaveRunning || cloudSaveTimer || editProblem);
+
+// ---- Funções para a tela de código (window.acessoRegional) ----
+let showCodeScreen = () => {}; // definida em configureAuthentication
+let sessionsRead = Promise.resolve();
+async function enterRegion(region, code) {
+  const target = parseValidRegion(region);
+  if (!target || !sharedClient || isClaroMode) return { resultado: "erro", mensagem: "O serviço de acesso não está disponível." };
+  if (!/^\d{6}$/.test(String(code))) return { resultado: "codigo-errado" };
+  const email = REGION_ACCOUNTS[target];
+  try {
+    const { data, error } = await accountClients.get(email).auth.signInWithPassword({ email, password: String(code) });
+    if (error) throw error;
+    accountUsers.set(email, data.user || data.session.user);
+    return { resultado: "ok" };
+  } catch (error) {
+    if (/invalid login credentials/i.test(error.message || "")) return { resultado: "codigo-errado" };
+    if (error.name === "AuthRetryableFetchError" || error.status === 0 || error instanceof TypeError || navigator.onLine === false) return { resultado: "sem-conexao" };
+    return { resultado: "erro", mensagem: error.message };
+  }
+}
+// Abre o relatório de uma regional já liberada, pelo mesmo caminho do clique na pasta.
+function openRegion(region) {
+  const target = parseValidRegion(region);
+  if (!target || (!isClaroMode && hasUnsentWork())) return false;
+  if (!regionUnlocked(target)) { askRegionCode(target); return false; }
+  document.querySelector("#region-setup-message").textContent = "";
+  showRegionalSelection();
+  const radio = document.querySelector(`input[name="account-region"][value="${target}"]`);
+  if (radio) radio.checked = true;
+  document.querySelector("#confirm-account-region").click();
+  return true;
+}
+// A tela nova pode tratar este evento com preventDefault(); sem isso, abre a tela de código atual.
+function askRegionCode(region) {
+  if (window.dispatchEvent(new CustomEvent("tempest:pedir-codigo", { detail: { region }, cancelable: true }))) showCodeScreen(region);
+}
+window.acessoRegional = {
+  get pronto() { return sessionsRead; },
+  liberada: region => Boolean(parseValidRegion(region)) && regionUnlocked(region),
+  entrar: enterRegion,
+  abrir: openRegion,
+};
 
 renderSupervisorProfile(activeRegion);
 regionPicker.value = activeRegion;
 cellOptions.sync(regionPicker);
 notifyActiveRegion(activeRegion);
 supervisorPicker.addEventListener("change", () => {
-  const displayName = supervisorPicker.selectedOptions[0]?.dataset.displayName || supervisorPicker.selectedOptions[0]?.textContent || "";
-  setDisplayedSupervisorName(displayName);
+  const list = supervisorProfiles[activeRegion] || supervisorProfiles.METRO;
+  const chosen = list.find(person => person.value === supervisorPicker.value);
+  const displayName = chosen?.label || supervisorPicker.selectedOptions[0]?.dataset.displayName || supervisorPicker.selectedOptions[0]?.textContent || "";
+  setDisplayedSupervisorName(displayName, chosen?.role);
   try { localStorage.setItem(`atendimentos.shift-supervisor.${activeRegion}.v1`, supervisorPicker.value); } catch { /* The selected name still applies for this session. */ }
   void saveSupervisorToCloud(activeRegion, supervisorPicker.value);
 });
@@ -848,8 +1082,8 @@ window.addEventListener("storage", (event) => {
   }
 });
 regionPicker.addEventListener("change", async () => {
-  const nextRegion = regionPicker.value === "BH" ? "BH" : "METRO";
-  if (nextRegion === activeRegion) {
+  const nextRegion = normalizeRegion(regionPicker.value);
+  if (nextRegion === activeRegion && !window.folha?.pendente()) {
     notifyActiveRegion(activeRegion);
     return;
   }
@@ -860,10 +1094,18 @@ regionPicker.addEventListener("change", async () => {
     setSyncStatus("Aguarde as alterações desta regional serem salvas antes de trocar.", "pending");
     return;
   }
+  if (!isClaroMode && cloudClient && !regionUnlocked(nextRegion)) {
+    regionPicker.value = activeRegion;
+    cellOptions.sync(regionPicker);
+    notifyActiveRegion(activeRegion);
+    askRegionCode(nextRegion);
+    return;
+  }
   if (!isClaroMode) {
     try {
-      if (cloudUser) localStorage.setItem(regionPreferenceKey(cloudUser.id), nextRegion);
-      else localStorage.setItem(regionStorageKey, nextRegion);
+      const owner = cloudClient ? accountUsers.get(accountOf(nextRegion)) : null;
+      localStorage.setItem(owner ? regionPreferenceKey(owner.id) : regionStorageKey, nextRegion);
+      rememberTabRegion(nextRegion);
     } catch {
       regionPicker.value = activeRegion;
       cellOptions.sync(regionPicker);
@@ -872,42 +1114,57 @@ regionPicker.addEventListener("change", async () => {
       return;
     }
   }
-  unsubscribeRealtime();
-  activeRegion = nextRegion;
-  removedRowsUndo.length = 0; removedRowsRedo.length = 0;
-  renderSupervisorProfile(activeRegion);
-  document.querySelector("#brand-region").textContent = activeRegion;
-  document.querySelector("#region-trigger").setAttribute("aria-label", `Regional atual ${activeRegion}. Selecionar regional`);
-  notifyActiveRegion(activeRegion);
-  window.reportDashboard?.clear();
-  cellOptions.close();
-  body.replaceChildren();
-  cloudBaseline.clear(); observedRows.clear();
-  cloudLoaded = false;
-  lastGridEditAt = 0;
-  await loadReport();
+  // Regional e linhas mudam de uma vez; a folha decide só o instante (folha.js).
+  const change = () => {
+    unsubscribeRealtime();
+    // Uma carga ainda em andamento da regional anterior não pode entregar linhas nesta.
+    sessionGeneration++;
+    activeRegion = nextRegion;
+    useRegionAccount(activeRegion);
+    if (!isClaroMode) saveWorkspaceView("report");
+    syncConflict = null; editProblem = false;
+    applyRegionalTechnicians();
+    removedRowsUndo.length = 0; removedRowsRedo.length = 0;
+    renderSupervisorProfile(activeRegion);
+    document.querySelector("#brand-region").textContent = activeRegion;
+    document.querySelector("#region-trigger").setAttribute("aria-label", `Regional atual ${activeRegion}. Selecionar regional`);
+    notifyActiveRegion(activeRegion);
+    window.reportDashboard?.clear();
+    cellOptions.close();
+    body.replaceChildren();
+    cloudBaseline.clear(); observedRows.clear();
+    cloudLoaded = false;
+    lastGridEditAt = 0;
+    return loadReport();
+  };
+  await (window.folha ? window.folha.trocar(change) : change());
 });
 regionSetupDialog.addEventListener("cancel", event => event.preventDefault());
 document.querySelector("#confirm-account-region").addEventListener("click", async () => {
-  const userId = regionSetupUserId;
-  const selected = document.querySelector('input[name="account-region"]:checked')?.value;
+  const selected = parseValidRegion(document.querySelector('input[name="account-region"]:checked')?.value);
   const message = document.querySelector("#region-setup-message");
-  if (cloudClient && !isClaroMode && (!userId || cloudUser?.id !== userId)) return;
-  if (selected !== "METRO" && selected !== "BH") {
-    message.textContent = "Escolha METRO ou BH para continuar.";
+  if (!selected) {
+    message.textContent = "Escolha uma regional para continuar.";
+    return;
+  }
+  if (cloudClient && !isClaroMode && !regionUnlocked(selected)) {
+    message.textContent = `Digite o código da regional ${selected} para continuar.`;
+    askRegionCode(selected);
     return;
   }
   if (!isClaroMode) {
-    try { localStorage.setItem(userId ? regionPreferenceKey(userId) : regionStorageKey, selected); }
+    const owner = cloudClient ? accountUsers.get(accountOf(selected)) : null;
+    try { localStorage.setItem(owner ? regionPreferenceKey(owner.id) : regionStorageKey, selected); }
     catch {
       message.textContent = "Não foi possível salvar a preferência desta conta neste navegador.";
       return;
     }
+    rememberTabRegion(selected);
   }
-  regionSetupUserId = null;
   if (selected !== activeRegion) {
     unsubscribeRealtime();
     sessionGeneration++;
+    syncConflict = null; editProblem = false;
     cloudLoaded = false;
     cloudBaseline.clear(); observedRows.clear();
     body.replaceChildren();
@@ -932,7 +1189,8 @@ document.querySelector("#confirm-account-region").addEventListener("click", asyn
   document.querySelector("#signout-button").hidden = !cloudClient || isClaroMode;
   saveWorkspaceView("report");
   document.body.dataset.regionalTransition = "entering";
-  regionSetupDialog.close();
+  if (window.folha) window.folha.abrir(() => regionSetupDialog.close());
+  else regionSetupDialog.close();
   setTimeout(() => delete document.body.dataset.regionalTransition, 750);
 });
 const reportClock = document.querySelector("#report-clock");
@@ -943,7 +1201,6 @@ const renderReportClock = () => {
 };
 renderReportClock();
 window.setInterval(renderReportClock, 30_000);
-document.querySelector("#export-button").addEventListener("click", exportCsv);
 const searchInput = document.querySelector("#search");
 searchInput.addEventListener("input", applySearch);
 searchInput.addEventListener("keydown", (event) => {
@@ -962,6 +1219,8 @@ if (searchShortcut && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigat
 }
 document.querySelectorAll(".sort-button").forEach((button) => button.addEventListener("click", () => sortRows(button.dataset.sortKey)));
 document.addEventListener("keydown", event => {
+  // Com o painel de exportação aberto, nenhum atalho chega à tabela.
+  if (document.querySelector("#export-dialog").open) return;
   const key = event.key.toLowerCase();
   if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "k") {
     if (searchInput && !regionSetupDialog.open && document.body.dataset.auth === "ready") {
@@ -986,10 +1245,7 @@ document.addEventListener("keydown", event => {
   const activeMenu = document.querySelector(".cell-options:not([hidden])");
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && table.contains(event.target)) {
     event.preventDefault();
-    window.reportDashboard?.clear();
-    createRow();
-    sync();
-    body.lastElementChild.querySelector(".site-input").focus();
+    addRow();
     return;
   }
   if (!(event.altKey && event.shiftKey && ["ArrowUp", "ArrowDown"].includes(event.key)) || activeMenu) return;
@@ -1013,6 +1269,7 @@ async function loadReport() {
     applyRegionalTechnicians();
     if (isClaroMode) pendingChanges = new Map();
     else {
+      adoptSharedStorage();
       try { pendingChanges = new Map(JSON.parse(localStorage.getItem(draftKey()) || '[]')); } catch { pendingChanges = new Map(); }
     }
     subscribeRealtime(activeRegion);
@@ -1023,10 +1280,11 @@ async function loadReport() {
     }, 15_000);
   }
   try {
-    const [options, report, health] = await Promise.all([request("/api/options"), request(`/api/report?region=${activeRegion}`), request("/api/health")]);
+    const [options, report, health] = await Promise.all([request("/api/options"), request(`/api/report?region=${encodeURIComponent(activeRegion)}`), request("/api/health")]);
     if (generation !== sessionGeneration) return;
     failureChoices = options.failures;
     statusChoices = options.statuses;
+    repaintChoices();
     applyRegionalTechnicians(options);
     if (cloudClient) {
       acceptCloudRows(report.rows);
@@ -1113,6 +1371,10 @@ function configureAuthentication() {
   let recoveryMode = authRecoveryRequested;
   let recoverySessionReady = false;
   let recoveryValidationTimer = 0;
+  const back = document.querySelector("#auth-back");
+  let codeRegion = null; // null = conta de BH/METRO, seguida da escolha de pasta
+  let codeFromReport = false;
+  let codeChanged = false;
   const showLogin = (notice = "") => {
     delete screen.dataset.phase;
     screen.removeAttribute("aria-busy");
@@ -1124,6 +1386,8 @@ function configureAuthentication() {
     form.hidden = false;
     recoveryForm.hidden = true;
     recoverySubmit.disabled = false;
+    codeRegion = null;
+    if (back) back.hidden = true;
     if (notice) message.textContent = notice;
     screen.hidden = false;
     document.body.dataset.auth = "locked";
@@ -1144,6 +1408,23 @@ function configureAuthentication() {
     if (!window.location.hash) return;
     window.history.replaceState(null, document.title, `${window.location.pathname}${window.location.search}`);
   };
+  showCodeScreen = (region) => {
+    codeFromReport = !regionSetupDialog.open;
+    if (regionSetupDialog.open) { window.folha?.soltar(); regionSetupDialog.close(); }
+    showLogin(`Código da regional ${region}.`);
+    codeRegion = region;
+    copy.textContent = `Digite o código da regional ${region}.`;
+    if (back) back.hidden = false;
+    clearAccessCode();
+    codeInputs[0].focus();
+  };
+  back?.addEventListener("click", () => {
+    codeRegion = null;
+    clearAccessCode();
+    if (!codeFromReport) { showFolders(); return; }
+    screen.hidden = true;
+    document.body.dataset.auth = "ready";
+  });
   const digitsOnly = (input) => {
     input.addEventListener("input", () => {
       const digits = input.value.replace(/\D/g, "").slice(0, 6);
@@ -1205,29 +1486,22 @@ function configureAuthentication() {
       return;
     }
     setAccessCodeDisabled(true);
-    explicitLogin = true;
-    let result;
-    try {
-      result = await cloudClient.auth.signInWithPassword({ email: "claudius.rangel@eqsengenharia.com.br", password: code });
-    } catch (error) {
-      submit.disabled = false;
-      setAccessCodeDisabled(false);
-      message.textContent = error.message || "Não foi possível conectar ao serviço de autenticação.";
-      return;
-    }
+    const region = codeRegion;
+    const { resultado, mensagem } = await enterRegion(region || "METRO", code);
     submit.disabled = false;
     setAccessCodeDisabled(false);
-    if (result.error) {
-      explicitLogin = false;
-      message.textContent = /invalid login credentials/i.test(result.error.message || "")
-        ? "Código inválido. Confira os seis números e tente novamente."
-        : result.error.message;
+    if (resultado !== "ok") {
+      message.textContent = resultado === "codigo-errado" ? "Código inválido. Confira os seis números e tente novamente."
+        : resultado === "sem-conexao" ? "Sem conexão. Confira a internet e tente novamente."
+        : mensagem || "Não foi possível conectar ao serviço de autenticação.";
       clearAccessCode();
       codeInputs[0].focus();
       return;
     }
-    const user = result.data.user || result.data.session?.user;
-    if (user) await enterAuthenticatedUser(user);
+    clearAccessCode();
+    await leaveCodeScreen();
+    if (region) openRegion(region);
+    else showFolders();
   });
   recoveryForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1257,6 +1531,7 @@ function configureAuthentication() {
       newCodeInput.value = "";
       confirmCodeInput.value = "";
       showLogin("Código atualizado. Entre com o novo código para acessar o relatório.");
+      codeChanged = true;
       recoveryMessage.textContent = "";
       const { error: signOutError } = await cloudClient.auth.signOut({ scope: "global" });
       if (signOutError) message.textContent = "Código atualizado. Saia das outras sessões antes de testar o novo acesso.";
@@ -1270,54 +1545,72 @@ function configureAuthentication() {
     if (pendingChanges.size || editProblem) { setSyncStatus('Existem alterações não salvas. Resolva-as antes de sair.', 'error'); return; }
     await cloudClient.auth.signOut();
   });
-  cloudClient.auth.onAuthStateChange((event, session) => {
+  // Fecha o relatório da conta aberta (Sair, sessão encerrada).
+  const closeReport = () => {
+    sessionGeneration++;
+    unsubscribeRealtime();
+    window.clearTimeout(cloudSaveTimer); cloudSaveTimer = 0;
+    window.clearInterval(cloudPollTimer);
+    pendingChanges.clear(); cloudBaseline.clear(); observedRows.clear(); syncConflict = null; editProblem = false;
+    cloudUser = null;
+    cloudLoaded = false;
+    body.replaceChildren();
+    window.reportDashboard?.clear();
+    cellOptions.close();
+    document.querySelector("#signout-button").hidden = true;
+  };
+  for (const [email, client] of accountClients) client.auth.onAuthStateChange((event, session) => {
     window.setTimeout(async () => {
-      if (event === "PASSWORD_RECOVERY") {
-        recoverySessionReady = true;
-        window.clearTimeout(recoveryValidationTimer);
-        showRecovery(true, "Link validado. Defina e confirme o novo código.");
-        clearAuthHash();
-        return;
-      }
-      if (recoveryMode && session) {
-        showRecovery(false, "Aguardando a validação do link de recuperação…");
-        return;
-      }
-      if (!session) {
-        sessionGeneration++;
-        unsubscribeRealtime();
-        window.clearTimeout(cloudSaveTimer); cloudSaveTimer = 0;
-        window.clearInterval(cloudPollTimer);
-        pendingChanges.clear(); cloudBaseline.clear(); observedRows.clear(); syncConflict = null;
-        cloudUser = null;
-        regionSetupUserId = null;
-        if (regionSetupDialog.open) regionSetupDialog.close();
-        cloudLoaded = false;
-        body.replaceChildren();
-        if (recoveryMode) {
+      const wasOpen = accountUsers.has(email);
+      if (session) accountUsers.set(email, session.user);
+      else accountUsers.delete(email);
+      if (client === sharedClient) {
+        if (event === "PASSWORD_RECOVERY") {
+          recoverySessionReady = true;
           window.clearTimeout(recoveryValidationTimer);
-          showRecovery(false, "Link inválido ou expirado. Solicite um novo link de recuperação.");
+          showRecovery(true, "Link validado. Defina e confirme o novo código.");
+          clearAuthHash();
+          return;
         }
-        else showLogin();
-        document.querySelector("#signout-button").hidden = true;
+        if (recoveryMode) {
+          if (session) showRecovery(false, "Aguardando a validação do link de recuperação…");
+          else {
+            closeReport();
+            window.clearTimeout(recoveryValidationTimer);
+            showRecovery(false, "Link inválido ou expirado. Solicite um novo link de recuperação.");
+          }
+          return;
+        }
+      }
+      if (session) {
+        if (client === cloudClient) cloudUser = session.user;
         return;
       }
-      if (cloudUser?.id !== session.user.id || !cloudLoaded) {
-        document.querySelector("#auth-message").textContent = "";
-        await enterAuthenticatedUser(session.user);
-      }
+      if (!wasOpen || client !== cloudClient) return;
+      closeReport();
+      if (regionSetupDialog.open) regionSetupDialog.close();
+      if (codeChanged) { codeChanged = false; showLogin(); }
+      else showFolders();
     }, 0);
   });
+
+  // Sessões guardadas neste aparelho.
+  const readSession = async (email) => {
+    const { data: { session } } = await accountClients.get(email).auth.getSession();
+    if (session) accountUsers.set(email, session.user);
+    return session;
+  };
+  const reads = new Map([...accountClients.keys()].map(email => [email, readSession(email).catch(() => null)]));
+  sessionsRead = Promise.all(reads.values()).then(() => {});
+
   document.body.dataset.auth = "locked";
   if (recoveryMode) {
     showRecovery(false, "Validando o link de recuperação…");
     recoveryValidationTimer = window.setTimeout(() => {
       if (recoveryMode && !recoverySessionReady) showRecovery(false, "Link inválido ou expirado. Solicite um novo link de recuperação.");
     }, 8000);
-  }
-  else showLogin();
-  cloudClient.auth.getSession().then(({ data: { session } }) => {
-    if (recoveryMode) {
+    sharedClient.auth.getSession().then(({ data: { session } }) => {
+      if (!recoveryMode) return;
       if (session && recoverySessionReady) {
         window.clearTimeout(recoveryValidationTimer);
         showRecovery(true, "Link validado. Defina e confirme o novo código.");
@@ -1327,43 +1620,91 @@ function configureAuthentication() {
         window.clearTimeout(recoveryValidationTimer);
         showRecovery(false, "Link inválido ou expirado. Solicite um novo link de recuperação.");
       }
-      return;
-    }
-    if (session) {
-      enterAuthenticatedUser(session.user);
-    }
-  }).catch(() => {
-    if (recoveryMode) {
+    }).catch(() => {
       window.clearTimeout(recoveryValidationTimer);
       showRecovery(false, "Não foi possível validar o link. Confira a conexão ou solicite um novo link.");
-    }
-    else message.textContent = "Não foi possível validar a sessão. Atualize a página e tente novamente.";
-  });
+    });
+    return;
+  }
+  showLogin();
+  (async () => {
+    await reads.get(SHARED_EMAIL);
+    const shared = accountUsers.get(SHARED_EMAIL);
+    const region = readTabRegion() || (shared ? readUserRegion(shared.id) : null);
+    if (region) await reads.get(accountOf(region));
+    const unlocked = () => Boolean(region) && regionUnlocked(region);
+    if (!unlocked()) await sessionsRead;
+    // Quem já começou a digitar um código em outra regional não é interrompido.
+    if (codeRegion || document.body.dataset.auth === "ready" || regionSetupDialog.open) return;
+    if (unlocked()) useRegionAccount(region);
+    const toReport = unlocked() && readWorkspaceView() === "report";
+    if (accountUsers.size) await leaveCodeScreen();
+    if (toReport) await openSavedReport(region);
+    else showFolders();
+  })();
 }
 
-window.regionalReports = async () => {
-  const entries = await Promise.all(["BH", "METRO"].map(async region => {
-    if (!cloudClient) {
-      const result = await request(`/api/report?region=${region}`);
-      if (isClaroMode) return [region, (result.rows || []).filter(row => row.site)];
-      const key = region === "METRO" ? storageKey : `${storageKey}.${region}`;
-      let cached = null;
-      try { cached = JSON.parse(localStorage.getItem(key) || "null"); } catch { /* Use server data. */ }
-      return [region, (Array.isArray(cached) ? cached : result.rows || []).filter(row => row.site)];
+// Leitura de uma regional, sem tocar na tabela aberta. Serve às pastas e à exportação.
+async function readRegionRows(region, columns) {
+  if (!cloudClient) {
+    const result = await request(`/api/report?region=${encodeURIComponent(region)}`);
+    if (isClaroMode) return (result.rows || []).filter(row => row.site);
+    const key = region === "METRO" ? storageKey : `${storageKey}.${region}`;
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(key) || "null"); } catch { /* Use server data. */ }
+    return (Array.isArray(cached) ? cached : result.rows || []).filter(row => row.site);
+  }
+  const rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await cloudClient.from("atendimentos")
+      .select(columns).eq("region", region).order("ordem").order("created_at").order("id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 500) break;
+  }
+  return rows;
+}
+window.regionalReports = async () => Object.fromEntries(await Promise.all(
+  VALID_REGIONS.map(async region => [region, await readRegionRows(region, "id,site,status,priority")])
+));
+
+// Fonte do painel Exportar: só leitura. Não grava, não reordena e não dispara salvamento.
+window.exportSource = {
+  regions: VALID_REGIONS,
+  get region() { return activeRegion; },
+  get ready() { return document.body.dataset.auth === "ready"; },
+  statuses: () => cloudOptions?.statuses || [],
+  async rows(region) {
+    const unsent = !isClaroMode && cloudClient && region === activeRegion && (pendingChanges.size || editProblem || syncConflict);
+    if (!unsent) return { rows: await readRegionRows(region, `id,${keys.join(",")}`), unsent: 0, withoutSite: 0 };
+    // O que o supervisor digitou e ainda não foi enviado só existe na tabela aberta.
+    const typed = [...body.rows]
+      .sort((left, right) => Number(left.dataset.order) - Number(right.dataset.order))
+      .map(read).filter(row => keys.some(key => row[key]));
+    const rows = typed.filter(row => row.site);
+    return { rows, unsent: pendingChanges.size || 1, withoutSite: typed.length - rows.length };
+  },
+  // Só nomes confirmados: o banco, a escolha salva neste aparelho ou o que a tela mostra agora.
+  async supervisors() {
+    const names = {};
+    const label = (region, value) => supervisorProfiles[region]?.find(person => person.value === value)?.label || value;
+    if (cloudClient) {
+      try {
+        const { data, error } = await cloudClient.from("regional_turnos").select("region,supervisor");
+        if (!error) for (const row of data || []) if (row.supervisor) names[row.region] = label(row.region, row.supervisor);
+      } catch { /* Tabela opcional: o relatório informa que o nome não está disponível. */ }
+    } else {
+      for (const region of VALID_REGIONS) {
+        try {
+          const saved = localStorage.getItem(`atendimentos.shift-supervisor.${region}.v1`);
+          if (saved) names[region] = label(region, saved);
+        } catch { /* Sem armazenamento, sem nome salvo. */ }
+      }
     }
-    if (!cloudUser && !isClaroMode) throw new Error("Autenticação necessária.");
-    const rows = [];
-    for (let offset = 0; ; offset += 500) {
-      const { data, error } = await cloudClient.from("atendimentos")
-        .select("id,site,status,priority").eq("region", region).order("ordem").order("created_at").order("id")
-        .range(offset, offset + 499);
-      if (error) throw error;
-      rows.push(...(data || []));
-      if (!data || data.length < 500) break;
-    }
-    return [region, rows];
-  }));
-  return Object.fromEntries(entries);
+    if (supervisorPicker.value) names[activeRegion] = label(activeRegion, supervisorPicker.value);
+    return names;
+  },
 };
 
 if (isClaroMode) {
@@ -1386,8 +1727,8 @@ if (isClaroMode) {
   } else document.querySelector("#auth-message").textContent = "O serviço de autenticação não carregou. Verifique a conexão e atualize a página.";
 } else {
   let savedRegion = null;
-  try { savedRegion = localStorage.getItem(regionStorageKey); } catch { /* Choose for this session. */ }
-  if (readWorkspaceView() === "report" && (savedRegion === "BH" || savedRegion === "METRO")) {
+  try { savedRegion = parseValidRegion(localStorage.getItem(regionStorageKey)); } catch { /* Choose for this session. */ }
+  if (readWorkspaceView() === "report" && savedRegion) {
     applyActiveRegion(savedRegion);
     loadReport();
   } else {
@@ -1466,8 +1807,8 @@ document.querySelector("#back-to-regions").addEventListener("click", () => {
     return;
   }
   saveWorkspaceView("regions");
-  regionSetupUserId = cloudUser?.id || null;
   document.querySelector("#region-setup-message").textContent = "";
   cellOptions.close();
-  showRegionalSelection();
+  if (window.folha) window.folha.voltar(showRegionalSelection);
+  else showRegionalSelection();
 });

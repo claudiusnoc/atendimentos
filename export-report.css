@@ -1,0 +1,100 @@
+/* Painel "Exportar relatório": a mesma pasta da tela, com a aba no título.
+   O documento impresso tem estilo próprio em export-report.js. */
+/* No celular o botão do topo não aparece: este fica no fim da lista. */
+.export-mobile { display: none; }
+
+#export-dialog { color-scheme: light; width: min(760px, calc(100vw - 48px)); max-width: none; max-height: min(720px, calc(100dvh - 48px)); margin: max(24px, 9dvh) auto auto; padding: 0; border: 0; overflow: visible; background: transparent; color: var(--tinta); font-family: var(--letra); font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+html[data-theme="dark"] #export-dialog { color-scheme: dark; }
+#export-dialog[open] { display: flex; flex-direction: column; }
+#export-dialog:modal { overscroll-behavior: contain; }
+#export-dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgba(15, 24, 32, .5); }
+
+.export-tab { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 8px; width: max-content; height: 44px; padding: 0 0 0 24px; border-radius: 16px 0 0 0; background: var(--folha); }
+.export-tab h1 { margin: 0; color: var(--tinta); font-size: 20px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
+.export-curve { position: absolute; top: 0; left: calc(100% - 1px); width: 54px; height: 44px; fill: var(--folha); pointer-events: none; }
+.export-close { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--tinta-2); cursor: pointer; }
+.export-close:hover { background: var(--faixa); color: var(--tinta); }
+.export-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+.export-sheet { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; margin: 0; border-radius: 0 16px 16px 16px; background: var(--folha); box-shadow: 0 12px 32px rgba(23, 34, 44, .18); }
+.export-body { flex: 0 1 auto; min-height: 0; padding: 16px 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.export-choices { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 32px; }
+#export-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#export-dialog legend { padding: 0 0 8px; color: var(--tinta); font-size: 15px; font-weight: 700; }
+
+.export-option { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 8px; border-radius: 8px; color: var(--tinta); cursor: pointer; touch-action: manipulation; }
+.export-option:hover { background: var(--faixa); }
+.export-option input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--acao); cursor: inherit; }
+.export-option:has(input:focus-visible) { outline: 2px solid var(--foco); outline-offset: -2px; }
+.export-option input:focus-visible { outline: 0; }
+.export-name { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.export-name.has-mark { display: flex; align-items: center; gap: 8px; }
+.export-name.has-mark::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--mark); }
+.export-count { flex: none; min-width: 24px; color: var(--tinta-2); text-align: right; }
+.export-option.has-failed .export-count { color: var(--perigo); font-weight: 600; }
+.export-all { margin-bottom: 4px; font-weight: 600; }
+.export-list { padding-top: 4px; border-top: 1px solid var(--linha); }
+#export-statuses .export-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-content: start; min-height: 220px; }
+
+.export-output { display: flex; align-items: end; justify-content: space-between; gap: 16px 32px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--linha); }
+.export-format { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.export-output .export-name { flex: none; }
+.export-warning { margin: 16px 0 0; padding: 12px 16px; border-radius: 8px; background: var(--faixa); color: var(--tinta); }
+.export-failure { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 12px 16px; border: 1px solid var(--perigo); border-radius: 8px; }
+.export-warning[hidden], .export-failure[hidden] { display: none; }
+.export-failure p { margin: 0; }
+#export-retry { flex: none; height: 36px; padding: 0 12px; border: 1px solid var(--campo); border-radius: 8px; background: var(--folha); color: var(--tinta); font-size: 14px; font-weight: 700; cursor: pointer; }
+#export-retry:hover { background: var(--faixa); }
+
+.export-footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 24px; border-top: 1px solid var(--linha); }
+#export-status { margin: 0; color: var(--tinta-2); }
+#export-run { flex: none; min-width: 272px; height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--acao); color: var(--sobre-acao); font-size: 15px; font-weight: 700; cursor: pointer; }
+#export-run:hover:not(:disabled) { background: color-mix(in srgb, var(--acao) 88%, var(--tinta)); }
+#export-run:disabled { background: var(--faixa); color: var(--tinta-2); cursor: not-allowed; }
+#export-dialog button:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+@media (max-width: 767px), (max-width: 1023px) and (pointer: coarse) {
+  .export-mobile { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; margin: 12px 0 0; padding: 0 16px; border: 1px solid var(--linha); border-radius: 16px; background: var(--folha); color: var(--tinta); font-size: 15px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+  .export-mobile svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .export-mobile:active { background: var(--faixa); }
+  .export-mobile:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+  /* Folha presa ao pé da tela, com altura fixa para não pular quando os dados chegam. */
+  #export-dialog { width: 100%; height: calc(100dvh - 48px); max-height: 760px; margin: auto 0 0; font-size: 15px; }
+  .export-tab { padding-left: 16px; }
+  .export-close { width: 44px; height: 44px; }
+  .export-sheet { flex: 1; border-radius: 0; }
+  .export-body { flex: 1; padding: 12px 8px 24px; }
+  .export-choices { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  #export-dialog legend { padding: 0 8px 4px; }
+  .export-option { min-height: 44px; gap: 8px; }
+  .export-option input { width: 20px; height: 20px; }
+  .export-list, #export-statuses .export-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; min-height: 0; }
+  /* Em telas estreitas os status ficam em uma coluna, para nenhuma palavra quebrar no meio. */
+  #export-statuses .export-list { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .export-list .export-count { min-width: 16px; }
+  .export-output { display: grid; gap: 16px; margin-top: 24px; }
+  .export-format { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+  .export-output .export-name { flex: 1; }
+  .export-warning, .export-failure { margin-inline: 8px; }
+  .export-failure { flex-wrap: wrap; }
+  #export-retry { height: 44px; }
+  .export-footer { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); }
+  #export-run { width: 100%; min-width: 0; height: 48px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #export-dialog[open] { animation: export-arrive 180ms cubic-bezier(.2, .7, .3, 1); }
+  @keyframes export-arrive { from { opacity: 0; transform: translateY(12px); } }
+}
+
+/* Só o documento vai para o papel; a tela fica como está. */
+#export-document { display: none; }
+@media print {
+  .export-mobile { display: none; }
+  html[data-printing], html[data-printing] body { display: block !important; width: auto !important; min-width: 0 !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  /* No tema escuro o navegador pintaria de preto as margens da folha. */
+  html[data-printing] { color-scheme: light !important; }
+  html[data-printing] body > :not(#export-document) { display: none !important; }
+  html[data-printing] body::before, html[data-printing] body::after { content: none !important; }
+  html[data-printing] #export-document { display: block; }
+}

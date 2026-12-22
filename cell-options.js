@@ -19,7 +19,7 @@
   let typeaheadBuffer = "";
   let typeaheadTimer = 0;
   const configs = new WeakMap();
-  const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim();
   const toItem = value => typeof value === "string" ? { value, label: value } : value;
   const currentValue = config => config.select ? config.select.value : config.input.value;
 
@@ -94,7 +94,7 @@
   function position(config) {
     const preview = config.input.closest('td')?.querySelector('.mobile-field-value');
     const typography = getComputedStyle(preview && getComputedStyle(preview).display !== 'none' ? preview : config.input);
-    panel.style.setProperty('--dropdown-font-size', typography.fontSize);
+    panel.style.setProperty('--dropdown-font-size', config.input.id === 'region-trigger' ? '14px' : typography.fontSize);
     panel.style.setProperty('--dropdown-font-family', typography.fontFamily);
     panel.style.setProperty('--dropdown-font-weight', typography.fontWeight);
     const rect = config.input.getBoundingClientRect();
@@ -105,7 +105,7 @@
     const upward = below < 180 && above > below;
     const available = upward ? above : below;
     panel.style.width = "max-content";
-    panel.style.minWidth = `${Math.min(Math.max(rect.width, 160), maxWidth)}px`;
+    panel.style.minWidth = `${Math.min(Math.max(rect.width, items.some(item => item.hint) ? 232 : 160), maxWidth)}px`;
     panel.style.maxWidth = `${maxWidth}px`;
     panel.style.left = `${Math.max(12, Math.min(rect.left, viewportWidth - maxWidth - 12))}px`;
     list.style.maxHeight = `${Math.max(56, Math.min(248, available - 14))}px`;
@@ -124,10 +124,29 @@
       ? [...config.select.options].map(option => ({ value: option.value, label: option.textContent }))
       : (config.choices?.() || []).map(toItem);
     const filtered = query ? raw.filter(option => normalize(option.label).includes(normalize(query))) : raw;
-    if (query) return filtered;
+    if (query) {
+      const typed = config.formatCustom?.(query);
+      if (!typed || raw.some(option => normalize(option.value) === normalize(typed))) return filtered;
+      return [...filtered, { value: typed, label: `Usar “${typed}”`, custom: true }];
+    }
     return config.clearable === false || !currentValue(config)
       ? filtered
       : [{ value: "", label: "Limpar campo", clear: true }, ...filtered];
+  }
+
+  // Extras the shared list component does not render: site base/area and the free-text action.
+  function decorate() {
+    items.forEach((item, position) => {
+      const option = list.querySelector(`#cell-option-${position}`);
+      if (!option) return;
+      option.classList.toggle("is-custom-action", Boolean(item.custom));
+      option.querySelector(".option-hint")?.remove();
+      if (!item.hint?.some(Boolean)) return;
+      const hint = document.createElement("span");
+      hint.className = "option-hint";
+      hint.append(...item.hint.map(text => Object.assign(document.createElement("span"), { textContent: text ? ` ${text}` : "" })));
+      option.querySelector(".dropdown-option-label").append(hint);
+    });
   }
 
   function open(config, query = "") {
@@ -144,12 +163,19 @@
       open: true, selectedId: items.find(item => !item.clear && normalize(item.value) === normalize(currentValue(config)))?.value ?? currentValue(config), placement: above ? 'above' : 'below', actions: Boolean(config.actions),
       emptyMessage: config.emptyMessage || (config.freeText && config.input.value.trim() ? 'Pressione Enter para usar o texto digitado.' : 'Nenhuma opção encontrada'),
       items: items.map(item => ({ id: item.value, label: item.label || 'Limpar campo', clear: item.clear,
-        status: config.kind === 'status' && item.value ? normalize(item.value).replace(/[^a-z0-9]+/g, '-').replace(/-$/g, '') : undefined })),
+        status: config.kind === 'status' && item.value && !item.custom ? normalize(item.value).replace(/[^a-z0-9]+/g, '-').replace(/-$/g, '') : undefined })),
       onChange: item => choose(items.find(option => option.value === item.id)),
     });
+    decorate();
     position(config);
     config.input.setAttribute("aria-expanded", "true");
     index = -1;
+    // Enter keeps what was typed, so show that as the active choice.
+    if (query && config.formatCustom) {
+      const typed = normalize(config.formatCustom(query));
+      const match = items.findIndex(item => item.custom || normalize(item.value) === typed);
+      if (match >= 0) highlight(match);
+    }
     if (config.actions && items.length) highlight(0);
     if (!config.freeText && !config.actions) {
       const selectedIndex = items.findIndex(item => item.value === currentValue(config));
@@ -218,8 +244,8 @@
     }
   }
 
-  function attach(input, choices, { freeText = false, kind = "", openOnClick = true, clearable = true, enterSelectFirst = false, blurOnCommit = false, onSelect, onInput } = {}) {
-    const config = { input, choices, freeText, kind, openOnClick, clearable, enterSelectFirst, blurOnCommit, onSelect, onInput, emptyMessage: "" };
+  function attach(input, choices, { freeText = false, kind = "", openOnClick = true, clearable = true, enterSelectFirst = false, blurOnCommit = false, formatCustom, onSelect, onInput } = {}) {
+    const config = { input, choices, freeText, kind, openOnClick, clearable, enterSelectFirst, blurOnCommit, formatCustom, onSelect, onInput, emptyMessage: "" };
     configs.set(input, config);
     input.removeAttribute("list");
     input.readOnly = !freeText;
@@ -286,19 +312,6 @@
     return { trigger, sync: () => updateTrigger(config) };
   }
 
-  function bindActions(details) {
-    const trigger = details.querySelector('summary');
-    const actions = [...details.querySelectorAll('.menu-panel button')];
-    if (!trigger || !actions.length) return;
-    const config = { input: trigger, actions, clearable: false, ariaLabel: trigger.textContent.trim() };
-    trigger.setAttribute('role', 'button');
-    trigger.setAttribute('aria-haspopup', 'menu');
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.setAttribute('aria-controls', list.id);
-    trigger.addEventListener('click', event => { event.preventDefault(); active?.input === trigger ? close() : open(config); });
-    trigger.addEventListener('keydown', event => handleKeydown(config, event));
-  }
-
   function refresh(input) {
     const config = configs.get(input);
     if (active?.input === input) open(active, input.value);
@@ -319,8 +332,7 @@
   list.addEventListener('keydown', event => { if (active?.actions) handleKeydown(active, event); });
   window.addEventListener("resize", close);
   document.addEventListener("scroll", event => { if (active && !panel.contains(event.target)) close(); }, true);
-  window.cellOptions = { attach, bindSelect, bindActions, refresh, setEmptyMessage, sync: select => configs.get(select) && updateTrigger(configs.get(select)), close };
-  document.querySelectorAll('details.popover-menu').forEach(bindActions);
+  window.cellOptions = { attach, bindSelect, refresh, setEmptyMessage, sync: select => configs.get(select) && updateTrigger(configs.get(select)), close };
 
   document.querySelectorAll("select[data-menu-select]").forEach(select => bindSelect(select, {
     trigger: select.dataset.menuTrigger ? document.getElementById(select.dataset.menuTrigger) : null,
