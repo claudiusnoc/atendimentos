@@ -2,16 +2,17 @@
 //   node tests/colunas/run.mjs [pasta de saída] [parte]
 // Partes, para rodar em paralelo (no máximo 3 por vez):
 //   arraste-1024, arraste-1366, arraste-1920   cada divisa para os dois lados, em / e /claro, nos dois temas
-//   guarda      o que mantém a largura escolhida: recarregar, regional, ordem, filtro, edição, janela
+//   guarda      o que mantém a largura escolhida: recarregar, ordem, filtro, edição, janela; e um ajuste por regional
 //   gestos      cancelar, soltar fora, dois cliques, teclado, edição aberta, fluidez com 60 linhas
-//   imagens     capturas durante o arrasto
+//   imagens     capturas durante o arrasto e de METRO e BH com ajustes diferentes
 //   medida      só mostra números de um arrasto de 60 px por coluna; não reprova nada
 import { check, finish, openPage, part, sleep } from '../exportar/pagina.mjs';
 
 const NAMES = ['Estação', 'Prioridade', 'Estações que carrega', 'Técnico', 'Base', 'Falha', 'Status', 'Observação'];
 // Menor largura de cada coluna ao arrastar, de propósito repetida aqui e não lida da página.
 const MIN = [88, 120, 108, 98, 82, 110, 134, 106];
-const KEY = 'atendimentos.column-widths.v3';
+const KEY = 'atendimentos.column-widths.v4.'; // + regional
+const SINGLE = 'atendimentos.column-widths.v3'; // ajuste único da versão anterior
 const OLD = 'atendimentos.column-widths.v2';
 const sum = values => values.reduce((total, value) => total + value, 0);
 const same = (a, b, slack = 0) => a.every((value, index) => Math.abs(value - b[index]) <= slack);
@@ -25,7 +26,7 @@ const READ = `(() => {
     side: Math.max(root.scrollWidth - root.clientWidth, document.querySelector('.table-wrap').scrollWidth - document.querySelector('.table-wrap').clientWidth),
     end: Math.abs(heads[7].right - sheet.right) };
 })()`;
-const tools = page => {
+const tools = (page, path = '/') => {
   const mouse = (type, x, y, extra = {}) => page.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !extra.buttons ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1, ...extra });
   const read = () => page.eval(READ);
   const self = {
@@ -51,7 +52,20 @@ const tools = page => {
       const at = await page.eval(`(() => { const node = document.querySelector('${selector}'); node.scrollIntoView({ block: 'nearest' }); const r = node.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
       await mouse('mouseMoved', at.x, at.y); await mouse('mousePressed', at.x, at.y); await mouse('mouseReleased', at.x, at.y);
     },
-    saved: () => page.eval(`localStorage.getItem('${KEY}')`),
+    // "null" é o que fica depois de Restaurar.
+    saved: (region = 'METRO') => page.eval(`(value => value === 'null' ? null : value)(localStorage.getItem('${KEY}${region}'))`),
+    button: () => page.eval(`document.querySelector('#restore-columns').getClientRects().length === 1`),
+    pick: region => page.eval(`(() => { const s = document.querySelector('#region-select'); s.value = '${region}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`),
+    async region(name, count) {
+      await self.pick(name);
+      await page.until(`document.body.dataset.region === '${name}' && document.querySelectorAll('#records tr').length === ${count}`, `regional ${name}`);
+      await sleep(700); await page.settled();
+    },
+    async reload(region = 'METRO') {
+      await page.eval('location.reload()'); await sleep(300);
+      if (path !== '/') { await page.until(`document.querySelector('#region-setup-dialog[open]') && typeof loadReport === 'function'`, 'portal'); await sleep(300); await page.eval(`document.querySelector('input[name="account-region"][value="${region}"]').click(); document.querySelector('#confirm-account-region').click()`); }
+      await page.until(`document.body.dataset.auth === 'ready' && document.body.dataset.region === '${region}' && cloudLoaded && document.querySelectorAll('#records tr').length && !document.querySelector('#region-setup-dialog[open]')`, 'recarregar'); await sleep(900); await page.settled();
+    },
     async restore() { await page.eval(`document.querySelector('#restore-columns').hidden || document.querySelector('#restore-columns').click()`); },
     async resize(width) { await page.send('Emulation.setDeviceMetricsOverride', { width, height: 768, deviceScaleFactor: 1, mobile: false }); await sleep(250); },
   };
@@ -119,26 +133,23 @@ async function drags(width) {
 async function keeps() {
   for (const path of ['/', '/claro']) {
     const page = await openPage({ path, width: 1366, scenario: 'muitas' });
-    const t = tools(page);
-    const others = `JSON.stringify(Object.entries(localStorage).filter(([key]) => key !== '${KEY}').sort())`;
+    const t = tools(page, path);
+    const others = `JSON.stringify(Object.entries(localStorage).filter(([key]) => key !== '${KEY}METRO').sort())`;
     await page.eval(`localStorage.setItem('${OLD}', '{"site":700,"base":600}')`);
     const automatic = await t.read();
-    await page.eval('location.reload()'); await sleep(300);
-    const ready = async () => { if (path !== '/') { await page.until(`document.querySelector('#region-setup-dialog[open]') && typeof loadReport === 'function'`, 'portal'); await sleep(300); await page.eval(`document.querySelector('input[name="account-region"][value="METRO"]').click(); document.querySelector('#confirm-account-region').click()`); }
-      await page.until(`document.body.dataset.auth === 'ready' && cloudLoaded && document.querySelectorAll('#records tr').length && !document.querySelector('#region-setup-dialog[open]')`, 'recarregar'); await sleep(900); await page.settled(); };
-    await ready();
+    await t.reload();
     check(`${path}: a chave antiga é ignorada`, same(automatic.widths, (await t.read()).widths));
     const before = await page.eval(others), writes = await page.eval('__sim.writes.length');
     await t.drag(3, 60); await t.drag(4, 30); await t.drag(6, -25);
     const chosen = await t.read();
     check(`${path}: arrastar só grava a chave nova`, before === await page.eval(others) && writes === await page.eval('__sim.writes.length') && await t.saved() !== null);
     const still = async name => { const now = await t.read(); check(`${path}: a largura fica ao ${name}`, same(chosen.widths, now.widths) && !now.side, [chosen.widths, now.widths, now.side]); };
-    await page.eval('location.reload()'); await sleep(300); await ready();
+    await t.reload();
     await still('recarregar');
     check(`${path}: a chave antiga continua intacta`, await page.eval(`localStorage.getItem('${OLD}')`) === '{"site":700,"base":600}');
-    const region = async (name, count) => { await page.eval(`(() => { const s = document.querySelector('#region-select'); s.value = '${name}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await page.until(`document.querySelectorAll('#records tr').length === ${count}`, `regional ${name}`); await sleep(700); await page.settled(); };
-    await region('SUL', 11); await still('trocar de regional');
-    await region('METRO', 60); await still('voltar à regional');
+    await t.region('SUL', 11);
+    check(`${path}: a outra regional fica no padrão`, !same(chosen.widths, (await t.read()).widths, 5) && await t.saved('SUL') === null && !await t.button(), (await t.read()).widths);
+    await t.region('METRO', 60); await still('voltar à regional');
     await t.click('th[data-sort-key="status"] .column-label > span'); await sleep(100); await still('ordenar');
     check(`${path}: clicar no título ordena`, await page.eval(`document.querySelector('th[data-sort-key="status"]').ariaSort`) === 'ascending', await page.eval(`[...document.querySelectorAll('thead th')].map(th => th.ariaSort).join()`));
     // Sobram poucas linhas: some a barra de rolagem da página e só o fim da tabela acompanha.
@@ -169,6 +180,65 @@ async function keeps() {
     await t.click('#restore-columns');
     check(`${path}: Restaurar colunas volta ao automático e some`, await t.saved() === null && await page.eval(`document.querySelector('#restore-columns').getClientRects().length`) === 0 && !same(chosen.widths, (await t.read()).widths, 5) , await t.saved());
     check(`${path}: sem erros na página`, !page.errors().filter(text => !/Failed to fetch/.test(text)).length, page.errors());
+    await page.close();
+  }
+}
+
+// Cada regional com o seu ajuste; o ajuste único da versão anterior vale só para METRO.
+async function perRegion() {
+  const ROWS = { METRO: 14, BH: 12, SUL: 8 };
+  for (const path of ['/', '/claro']) {
+    const page = await openPage({ path, width: 1366, scenario: 'grande' });
+    const t = tools(page, path);
+    const go = name => t.region(name, ROWS[name]);
+    const is = async (name, widths, button) => { const now = await t.read(), shown = await t.button(); check(`${path}: ${name}`, same(widths, now.widths) && shown === button && !now.side && now.end < 1, [widths, now.widths, shown]); };
+    const standard = { METRO: (await t.read()).widths };
+    for (const name of ['BH', 'SUL']) { await go(name); standard[name] = (await t.read()).widths; }
+    await go('METRO');
+    await t.drag(3, 60); await t.drag(0, 30);
+    const metro = (await t.read()).widths, metroSaved = await t.saved();
+    await go('BH'); await is('ajustar METRO não muda BH', standard.BH, false);
+    await go('SUL'); await is('ajustar METRO não muda SUL', standard.SUL, false);
+    await go('BH');
+    await t.drag(5, -50); await t.drag(1, 25);
+    const bh = (await t.read()).widths, bhSaved = await t.saved('BH');
+    check(`${path}: os dois ajustes são diferentes`, !same(metro, bh, 5) && metroSaved === await t.saved() && await t.saved('SUL') === null);
+    await go('METRO'); await is('METRO mantém o seu', metro, true);
+    await go('BH'); await is('BH mantém o seu', bh, true);
+    await t.reload('BH'); await is('BH depois de recarregar', bh, true);
+    await go('METRO'); await is('METRO depois de recarregar', metro, true);
+
+    // Em cada quadro da troca, as linhas de uma regional só aparecem com as larguras dela.
+    await page.eval(`window.__seen = []; window.__watch = true; (function look() { const row = document.querySelector('#records tr'); __seen.push([row?.dataset.region || '', document.body.dataset.region, document.querySelectorAll('#attendance-table thead th')[4].offsetWidth]); if (__watch) requestAnimationFrame(look); })()`);
+    await go('BH');
+    const seen = await page.eval('(__watch = false, __seen)');
+    const off = seen.filter(([rows, region, width]) => (rows && rows !== region) || Math.abs(width - (region === 'METRO' ? metro : bh)[3]) > 1);
+    check(`${path}: a tabela não muda de largura antes da hora (${seen.length} quadros)`, seen.length > 10 && !off.length, off.slice(0, 4));
+
+    // Trocar com o botão do mouse apertado.
+    await go('METRO');
+    const held = await t.drag(3, -40, { release: false });
+    await go('BH');
+    await t.mouse('mouseMoved', held.x + 90, held.y, { buttons: 1 });
+    await t.mouse('mouseReleased', held.x + 90, held.y);
+    await is('trocar no meio de um arrasto não mexe em BH', bh, true);
+    check(`${path}: e não grava em nenhuma das duas`, await t.saved('BH') === bhSaved && await t.saved() === metroSaved && !await page.eval(`document.querySelector('.is-resizing') || document.body.classList.contains('resizing-columns')`));
+    await page.eval('notifyActiveRegion(activeRegion)'); await is('aviso sem mudança de regional não faz nada', bh, true);
+
+    await t.click('#restore-columns'); await is('Restaurar em BH volta ao padrão', standard.BH, false);
+    check(`${path}: Restaurar em BH não toca em METRO`, await t.saved('BH') === null && await t.saved() === metroSaved);
+    await go('METRO'); await is('METRO continua com o seu', metro, true);
+    await go('BH'); await is('BH continua no padrão', standard.BH, false);
+
+    // Quem vem da versão anterior.
+    await go('METRO');
+    await page.eval(`localStorage.setItem('${SINGLE}', localStorage.getItem('${KEY}METRO')); Object.keys(localStorage).filter(key => key.startsWith('${KEY}')).forEach(key => localStorage.removeItem(key))`);
+    await t.reload(); await is('o ajuste antigo vale para METRO', metro, true);
+    await go('BH'); await is('o ajuste antigo não vale para BH', standard.BH, false);
+    await go('METRO'); await t.click('#restore-columns'); await is('Restaurar desfaz o ajuste antigo', standard.METRO, false);
+    await t.reload(); await is('o ajuste antigo não reaparece ao recarregar', standard.METRO, false);
+    check(`${path}: a chave da versão anterior continua intacta`, await page.eval(`localStorage.getItem('${SINGLE}')`) === metroSaved);
+    check(`${path}: sem erros na página (regionais)`, !page.errors().filter(text => !/Failed to fetch/.test(text)).length, page.errors());
     await page.close();
   }
 }
@@ -322,12 +392,27 @@ async function pictures() {
   }
 }
 
+async function regionPictures() {
+  for (const path of ['/', '/claro']) for (const width of [1366, 1920]) for (const theme of ['light', 'dark']) {
+    const page = await openPage({ path, theme, width, scenario: 'grande' });
+    const t = tools(page, path), name = `regional-${path === '/' ? 'supervisor' : 'portal'}-${width}-${theme === 'dark' ? 'escuro' : 'claro'}`;
+    await t.drag(3, 90); await t.drag(0, 40);
+    await t.region('BH', 12);
+    await t.drag(5, -60); await t.drag(2, -40);
+    await t.mouse('mouseMoved', 500, 600); await sleep(200);
+    await page.shot(`${name}-BH`);
+    await t.region('METRO', 14); await sleep(200);
+    await page.shot(`${name}-METRO`);
+    await page.close();
+  }
+}
+
 async function measureAll() {
   for (const width of [1366, 1920]) {
     const page = await openPage({ width, scenario: 'grande' });
     const t = tools(page);
     for (let index = 0; index < 8; index += 1) for (const distance of [60, -60]) {
-      await page.eval(`localStorage.removeItem('${OLD}'); localStorage.removeItem('${KEY}'); location.reload()`); await sleep(300);
+      await page.eval(`localStorage.removeItem('${OLD}'); localStorage.removeItem('${KEY}METRO'); location.reload()`); await sleep(300);
       await page.until(`document.body.dataset.auth === 'ready' && cloudLoaded && document.querySelectorAll('#records tr').length && !document.querySelector('#region-setup-dialog[open]')`); await sleep(500);
       let worst = 0;
       const start = await t.drag(index, distance, { inset: 3, each: (moved, now, from) => { worst = Math.max(worst, Math.abs(now.edges[index] - from.edges[index] - moved)); } });
@@ -342,8 +427,8 @@ async function measureAll() {
 
 await finish(async () => {
   for (const width of [1024, 1366, 1920]) if (wanted(`arraste-${width}`)) await drags(width);
-  if (wanted('guarda')) await keeps();
+  if (wanted('guarda')) { await keeps(); await perRegion(); }
   if (wanted('gestos')) await gestures();
-  if (wanted('imagens')) await pictures();
+  if (wanted('imagens')) { await pictures(); await regionPictures(); }
   if (part === 'medida') await measureAll();
 });

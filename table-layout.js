@@ -4,7 +4,10 @@
   const wrapper = table.closest(".table-wrap");
   const headers = table.tHead.rows[0].cells;
   const restoreButton = document.querySelector("#restore-columns");
-  const storageKey = "atendimentos.column-widths.v3";
+  // Each region keeps its own widths.
+  const storageKey = region => `atendimentos.column-widths.v4.${region}`;
+  // The single adjustment of the previous version: read for METRO until it has its own, never written.
+  const legacyKey = "atendimentos.column-widths.v3";
   // width: starting point of the automatic layout, which stays at `comfort` or above while there is room.
   // min: the narrowest a person can drag to. floor: the same in very narrow windows.
   const columns = [
@@ -33,7 +36,8 @@
   group.append(toolsCol, ...cols);
   table.insertBefore(group, table.tHead);
 
-  // Widths chosen by a person, or null while the automatic layout is in charge.
+  let region = document.body.dataset.region;
+  // Widths chosen by a person for this region, or null while the automatic layout is in charge.
   let chosen = readChosen();
   // Whole pixels on screen now, one per column; they always add up to the room available.
   let current = [];
@@ -41,17 +45,21 @@
 
   function readChosen() {
     try {
-      const value = JSON.parse(localStorage.getItem(storageKey));
+      const saved = localStorage.getItem(storageKey(region)) ?? (region === "METRO" ? localStorage.getItem(legacyKey) : null);
+      const value = JSON.parse(saved);
       const widths = columns.map(({ key }) => value.widths[key]);
       if (widths.every(width => Number.isInteger(width) && width >= 40 && width <= 5000)) return widths;
     } catch { /* Missing, invalid or unavailable preferences use the automatic layout. */ }
     return null;
   }
   function persist() {
-    try {
-      if (chosen) localStorage.setItem(storageKey, JSON.stringify({ widths: Object.fromEntries(columns.map(({ key }, index) => [key, chosen[index]])) }));
-      else localStorage.removeItem(storageKey);
-    } catch { /* Resizing still works when storage is unavailable. */ }
+    // Restored columns are kept as "null", so the previous version's adjustment does not come back.
+    const value = chosen && { widths: Object.fromEntries(columns.map(({ key }, index) => [key, chosen[index]])) };
+    try { localStorage.setItem(storageKey(region), JSON.stringify(value)); }
+    catch { /* Resizing still works when storage is unavailable. */ }
+    showRestore();
+  }
+  function showRestore() {
     if (restoreButton) restoreButton.hidden = !chosen;
   }
 
@@ -330,6 +338,16 @@
     headers[1].querySelector(".sort-button")?.focus({ preventScroll: true });
   });
 
+  // Sent while the sheet is down in the folder, together with the change of rows (see folha.js).
+  window.addEventListener("tempest:region-change", ({ detail }) => {
+    if (detail.region === region) return;
+    if (drag) finish(false);
+    region = detail.region;
+    chosen = readChosen();
+    showRestore();
+    render();
+  });
+
   // A value that does not fit shows in full in the tooltip.
   wrapper.addEventListener("pointerover", (event) => {
     const cell = event.target.closest?.("#records td");
@@ -346,7 +364,7 @@
     else cell.removeAttribute("title");
   });
 
-  if (restoreButton) restoreButton.hidden = !chosen;
+  showRestore();
   render();
   new ResizeObserver(render).observe(wrapper);
   desktop.addEventListener("change", render);
