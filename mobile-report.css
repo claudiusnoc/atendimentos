@@ -156,6 +156,11 @@
   .app-shell .brand-logo-divider { height: 14px; }
   .app-shell .brand-name.region-trigger { flex-shrink: 0; align-self: center; min-height: 30px; padding: 0 4px; font-size: 10.6px; letter-spacing: .01em; line-height: 1; gap: 2px; max-width: none; }
   .app-shell .brand-name.region-trigger svg { width: 9px; height: 9px; }
+  body[data-regions] .app-shell .brand { flex-shrink: 1; }
+  body[data-regions] .app-shell .brand-name.region-trigger { flex-shrink: 1; min-width: 0; }
+  body[data-regions] #brand-region { overflow: hidden; }
+  /* No Claro o anel de foco fica por dentro do título, para não cobrir o logo ao lado. */
+  body[data-viewer-mode="claro"] .app-shell #region-trigger:focus-visible { outline-offset: -2px; }
   .app-shell .brand-report-title { display: none !important; }
   .app-shell .back-to-regions { width: 25px; height: 32px; min-width: 25px; flex: 0 0 25px; padding: 4px; }
   .app-shell .back-to-regions svg { width: 17px; height: 17px; }
@@ -255,7 +260,7 @@
 }
 
 /* Phone list: one attendance per row, five columns. Quantity sits under the station and base under the technician. */
-.mobile-field-sub, .mobile-sort-secondary { display: none; }
+.mobile-field-sub, .mobile-sort-secondary, .region-mark { display: none; }
 @media screen and (max-width: 767px), screen and (max-width: 1023px) and (pointer: coarse) {
   .app-shell .table-wrap { overflow: clip; border-color: var(--theme-line); border-radius: 14px; background: var(--theme-surface); }
   #attendance-table :is(col, th, td):nth-child(4), #attendance-table :is(col, th, td):nth-child(6) { display: none !important; }
@@ -290,6 +295,7 @@
   #attendance-table#attendance-table .mobile-field-value { overflow-wrap: normal; word-break: normal; color: var(--theme-ink); font-size: clamp(9px, 2.47vw, 12px); font-weight: 500; line-height: 1.25; letter-spacing: -.035em; }
   #attendance-table#attendance-table .site-cell .mobile-field-value { font-size: clamp(10px, 2.78vw, 13px); font-weight: 700; }
   #attendance-table#attendance-table .mobile-field-sub { display: block; margin-top: 2px; color: var(--theme-muted); font-size: clamp(9px, 2.47vw, 12px); font-weight: 450; font-variant-numeric: tabular-nums; line-height: 1.25; letter-spacing: -.01em; }
+  body[data-regions] #attendance-table .mobile-field-sub .region-mark { display: inline; margin-left: .45em; font-weight: 600; }
 
   /* Priority and status keep the desktop 3D block, at one shared height; a long name breaks in two lines instead of shrinking. */
   #attendance-table#attendance-table td:has(.priority-input, .status-input) .mobile-field-value { display: flex; flex-direction: column; justify-content: center; min-height: 29px; padding: 2px 1px; text-align: center; text-wrap: balance; white-space: normal; font-weight: 700; line-height: 1.12; }

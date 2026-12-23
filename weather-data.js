@@ -57,9 +57,12 @@
   const regions = Object.freeze(Object.keys(locationsByRegion));
   const normalizeRegion = region => {
     const key = String(region || '').trim().toUpperCase();
+    // "BH+METRO": as regiões marcadas no link Claro.
+    const several = key.split('+');
+    if (several.length > 1 && several.every(name => regions.includes(name))) return key;
     return Object.prototype.hasOwnProperty.call(locationsByRegion, key) ? key : 'METRO';
   };
-  const locationsFor = region => locationsByRegion[normalizeRegion(region)] || metroLocations;
+  const locationsFor = region => normalizeRegion(region).split('+').flatMap(name => locationsByRegion[name]);
   function readCurrent(reading, now = Date.now()) {
     const current = reading?.current;
     // Current precipitation is a backward-looking model sum, not an hourly forecast.

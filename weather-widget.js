@@ -31,7 +31,7 @@
   const number = (value, digits = 0) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
     ? new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(Number(value)) : '—';
   const resolveRegion = candidate => {
-    const raw = candidate || document.body?.dataset?.region || $('region-select')?.value;
+    const raw = document.body?.dataset?.regions || candidate || document.body?.dataset?.region || $('region-select')?.value;
     if (typeof weatherData.normalizeRegion === 'function') return weatherData.normalizeRegion(raw);
     const value = String(raw || '').trim().toUpperCase();
     return validRegions.includes(value) ? value : 'METRO';
@@ -49,7 +49,10 @@
     return document.body.dataset.auth !== 'locked' && (!authScreen || authScreen.hidden);
   };
   const locationsFor = region => weatherData.locationsFor(region);
-  const cacheKeyFor = region => cacheKeys[region] || cacheKeys.METRO;
+  const isSeveral = region => region.includes('+');
+  // Uma cópia só para seleções de várias regiões: a leitura confere se é da mesma seleção.
+  const cacheKeyFor = region => isSeveral(region) ? 'selecao-weather-current-v1' : cacheKeys[region] || cacheKeys.METRO;
+  const named = region => isSeveral(region) ? 's regionais ' + region.split('+').join(', ') : ' regional ' + region;
   function readCache(region) {
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKeyFor(region)) || 'null');
@@ -93,7 +96,8 @@
     });
     window.WeatherDaySwitcher?.update(observations, featured.name, stale);
     renderedRegion = region;
-    root.setAttribute('aria-label', 'Clima atual nas cidades da regional ' + region);
+    root.setAttribute('aria-label', 'Clima atual nas cidades da' + named(region));
+    root.querySelector('.wx-cities')?.setAttribute('aria-label', isSeveral(region) ? 'Cidades das regionais' : 'Cidades da regional');
     root.removeAttribute('title');
     root.dataset.weatherState = stale ? 'stale' : 'ready'; root.setAttribute('aria-busy', 'false');
   }
@@ -103,7 +107,7 @@
     window.WeatherDaySwitcher?.unavailable();
     root.dataset.weatherState = 'error';
     root.dataset.condition = 'cloud';
-    root.setAttribute('aria-label', `Dados atuais de clima indisponíveis na regional ${region}`);
+    root.setAttribute('aria-label', `Dados atuais de clima indisponíveis na${named(region)}`);
     root.title = message || 'Sem dados atuais';
     root.setAttribute('aria-busy', 'false');
   }
@@ -126,9 +130,9 @@
     }
     if (renderedRegion !== region) {
       renderedRegion = null;
-      window.WeatherDaySwitcher?.unavailable('Consultando regional…');
+      window.WeatherDaySwitcher?.unavailable(isSeveral(region) ? 'Consultando regiões…' : 'Consultando regional…');
       root.dataset.weatherState = 'loading';
-      root.setAttribute('aria-label', `Chuva atual estimada na regional ${region}`);
+      root.setAttribute('aria-label', `Chuva atual estimada na${named(region)}`);
     }
     root.setAttribute('aria-busy', 'true');
     const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 12000);
@@ -174,7 +178,7 @@
       lastLoadedAt = 0;
       activeRegion = nextRegion;
       window.WeatherDaySwitcher?.reset?.();
-      root.setAttribute('aria-label', `Chuva atual estimada na regional ${activeRegion}`);
+      root.setAttribute('aria-label', `Chuva atual estimada na${named(activeRegion)}`);
     }
     if (!isReportAvailable()) return;
     if (root.dataset.weatherStarted !== 'true') {
@@ -220,7 +224,7 @@
     };
     start(); const observer = new MutationObserver(start);
     if (authScreen) observer.observe(authScreen, { attributes: true, attributeFilter: ['hidden'] });
-    observer.observe(document.body, { attributes: true, attributeFilter: ['data-auth', 'data-region'] });
+    observer.observe(document.body, { attributes: true, attributeFilter: ['data-auth', 'data-region', 'data-regions'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startWhenReportIsAvailable, { once: true });
   else startWhenReportIsAvailable();

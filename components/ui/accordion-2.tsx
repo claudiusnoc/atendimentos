@@ -4,17 +4,19 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 
-export interface DropdownItem { id: string | number; label: string; icon?: React.ReactNode; clear?: boolean; status?: string }
+export interface DropdownItem { id: string | number; label: string; icon?: React.ReactNode; clear?: boolean; status?: string; separator?: boolean }
 export interface BasicDropdownProps { label: string; items: DropdownItem[]; onChange?: (item: DropdownItem) => void; className?: string }
 export interface DropdownListProps {
   open: boolean; items: DropdownItem[]; selectedId?: string | number; activeId?: string | number;
   onChange: (item: DropdownItem) => void; emptyMessage?: string; placement?: 'above' | 'below';
   optionPrefix?: string;
   actions?: boolean;
+  /** Lista de marcar: as opções marcadas, cada uma com a sua caixa. */
+  selectedIds?: (string | number)[];
 }
 
 /** Shared animated surface for standalone controls and the report's editable comboboxes. */
-export function DropdownList({ open, items, selectedId, activeId, onChange, emptyMessage = 'Nenhuma opção encontrada', placement = 'below', optionPrefix = 'cell-option', actions = false }: DropdownListProps) {
+export function DropdownList({ open, items, selectedId, activeId, onChange, emptyMessage = 'Nenhuma opção encontrada', placement = 'below', optionPrefix = 'cell-option', actions = false, selectedIds }: DropdownListProps) {
   const reduced = useReducedMotion();
   return <AnimatePresence>{open && <motion.div
     className="dropdown-motion-surface" style={{ transformOrigin: placement === 'above' ? 'bottom' : 'top' }}
@@ -23,8 +25,8 @@ export function DropdownList({ open, items, selectedId, activeId, onChange, empt
     exit={{ opacity: 0, y: reduced ? 0 : placement === 'above' ? 8 : -8, scaleY: reduced ? 1 : .95, transition: { duration: reduced ? 0 : .15 } }}
     transition={{ type: 'spring', bounce: .15, duration: reduced ? 0 : .3 }}>
     <ul className="dropdown-items" role="presentation">{items.map((item, index) => {
-      const selected = selectedId === item.id && !item.clear;
-      return <motion.li key={item.id} role="presentation"
+      const selected = selectedIds ? selectedIds.includes(item.id) : selectedId === item.id && !item.clear;
+      return <motion.li key={item.id} role="presentation" className={item.separator ? 'has-separator' : undefined}
         initial={{ opacity: reduced ? 1 : 0, x: reduced ? 0 : -6 }} animate={{ opacity: 1, x: 0 }}
         transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
         <button id={`${optionPrefix}-${index}`} type="button" role={actions ? 'menuitem' : 'option'} tabIndex={-1}
@@ -32,9 +34,10 @@ export function DropdownList({ open, items, selectedId, activeId, onChange, empt
           className={`cell-option${item.clear ? ' clear-option' : ''}${activeId === item.id ? ' is-active' : ''}`}
           onPointerDown={event => event.preventDefault()} onClick={() => onChange(item)}>
           {item.status && <span className="dropdown-status-dot" aria-hidden="true"/>}
+          {selectedIds && <span className="dropdown-box" aria-hidden="true">{selected && <Check strokeWidth={3}/>}</span>}
           {item.icon && <span className="dropdown-item-icon" aria-hidden="true">{item.icon}</span>}
           <span className="dropdown-option-label">{item.label}</span>
-          {selected && <motion.span className="dropdown-check" aria-hidden="true" initial={{ scale: reduced ? 1 : 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 20 }}><Check size={15} strokeWidth={1.8}/></motion.span>}
+          {selected && !selectedIds && <motion.span className="dropdown-check" aria-hidden="true" initial={{ scale: reduced ? 1 : 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 20 }}><Check size={15} strokeWidth={1.8}/></motion.span>}
         </button>
       </motion.li>;
     })}</ul>

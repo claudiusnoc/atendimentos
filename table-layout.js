@@ -37,6 +37,10 @@
   table.insertBefore(group, table.tHead);
 
   let region = document.body.dataset.region;
+  // With several regions marked (Claro link) nothing here is saved: each region keeps the widths it had.
+  let several = Boolean(document.body.dataset.regions);
+  let adjusted = false;
+  const markRoom = 26; // For the region mark, beside the site code.
   // Widths chosen by a person for this region, or null while the automatic layout is in charge.
   let chosen = readChosen();
   // Whole pixels on screen now, one per column; they always add up to the room available.
@@ -53,6 +57,7 @@
     return null;
   }
   function persist() {
+    if (several) { adjusted = true; showRestore(); return; }
     // Restored columns are kept as "null", so the previous version's adjustment does not come back.
     const value = chosen && { widths: Object.fromEntries(columns.map(({ key }, index) => [key, chosen[index]])) };
     try { localStorage.setItem(storageKey(region), JSON.stringify(value)); }
@@ -160,7 +165,8 @@
       const cellStyle = getComputedStyle(cell);
       const label = asDrawn && drawnLabel(cell);
       const chrome = pixels(cellStyle.paddingLeft, cellStyle.paddingRight, style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth);
-      widest = Math.max(widest, Math.ceil(measure(label ? label.text : field.value, label ? label.style : style) + chrome) + 4);
+      const mark = cell.querySelector(".region-mark")?.offsetWidth || 0;
+      widest = Math.max(widest, Math.ceil(measure(label ? label.text : field.value, label ? label.style : style) + chrome + mark) + 4);
     }
     probe.remove();
     return widest;
@@ -225,7 +231,9 @@
       drag.limits = limitsFor(room);
       return apply(moveDivider(drag.start, drag.index, drag.delta, drag.limits));
     }
-    apply(chosen ? fitEnd(scale(chosen, room + scrollbarNow()), room) : automatic(room));
+    const widths = chosen ? fitEnd(scale(chosen, room + scrollbarNow()), room) : automatic(room);
+    if (several && !(chosen && adjusted)) widths[0] += take(widths, [3], limitsFor(room), markRoom);
+    apply(widths);
   }
   function choose() {
     // Kept as if the page had no scrollbar, so the choice does not depend on how many rows there are.
@@ -340,9 +348,14 @@
 
   // Sent while the sheet is down in the folder, together with the change of rows (see folha.js).
   window.addEventListener("tempest:region-change", ({ detail }) => {
-    if (detail.region === region) return;
+    const nowSeveral = Boolean(document.body.dataset.regions);
+    if (detail.region === region && nowSeveral === several) return;
     if (drag) finish(false);
     region = detail.region;
+    // Marking one more region does not move the columns.
+    if (several && nowSeveral) return;
+    several = nowSeveral;
+    adjusted = false;
     chosen = readChosen();
     showRestore();
     render();

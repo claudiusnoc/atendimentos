@@ -981,10 +981,13 @@
       name.className = 'sr-only';
       name.textContent = `${label}: `;
       line.append(name, document.createElement('span'));
+      // Só aparece com mais de uma região marcada (mobile-report.css).
+      if (host === 'site' && document.body.dataset.viewerMode === 'claro') line.append(window.regionMark(row.dataset.region));
       cell.append(line);
     }
     const text = fields[key]?.value.trim() || '—';
-    if (line.lastChild.textContent !== text) line.lastChild.textContent = text;
+    const value = line.children[1];
+    if (value.textContent !== text) value.textContent = text;
   }
 
   /* Shrink only text that is really wider than its cell: read every width first, then write. */

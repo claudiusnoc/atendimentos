@@ -44,6 +44,9 @@
   pop.addEventListener('toggle', event => {
     if (event.newState !== 'open') return;
     const box = button.getBoundingClientRect();
+    // Com várias regiões a lista é longa: rola abaixo do clima, sem cobrir o topo da página.
+    const room = innerHeight - box.bottom - 12;
+    pop.style.maxHeight = document.body.dataset.regions && room >= 240 ? room + 'px' : '';
     pop.style.top = Math.max(8, Math.min(box.bottom + 4, innerHeight - pop.offsetHeight - 8)) + 'px';
     pop.style.left = Math.max(8, box.right - pop.offsetWidth) + 'px';
   });

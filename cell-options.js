@@ -25,16 +25,19 @@
 
   function updateTrigger(config) {
     if (!config.select) return;
+    config.input.dataset.open = String(active?.input === config.input);
+    if (config.multiple) return; // O texto do botão é de quem guarda a seleção (app.js).
     const selected = config.select.selectedOptions?.[0];
     if (config.labelTarget) config.labelTarget.textContent = selected?.dataset.displayName || selected?.textContent || "";
     else if (config.caption) config.caption.textContent = selected?.textContent || "";
     config.input.setAttribute("aria-label", config.ariaLabel || selected?.textContent || "Selecionar opção");
     config.input.setAttribute("aria-valuetext", selected?.textContent || "Nenhuma opção selecionada");
     config.input.dataset.selected = String(Boolean(config.select.value));
-    config.input.dataset.open = String(active?.input === config.input);
   }
 
-  function close({ resetTypeahead = true, animate = true } = {}) {
+  // `redraw`: a tabela vai ser redesenhada. O menu de regiões não é dela e continua aberto.
+  function close({ resetTypeahead = true, animate = true, redraw = false } = {}) {
+    if (redraw && active?.multiple) return;
     clearTimeout(closeTimer);
     if (resetTypeahead) {
       window.clearTimeout(typeaheadTimer);
@@ -100,15 +103,17 @@
     const rect = config.input.getBoundingClientRect();
     const viewportWidth = document.documentElement.clientWidth;
     const maxWidth = Math.max(156, Math.min(280, viewportWidth - 24));
+    // Largura fixa: o botão muda de tamanho a cada marcação e o menu não pode mudar com ele.
+    const triggerWidth = config.multiple ? 208 : rect.width;
     const below = Math.max(64, window.innerHeight - rect.bottom - 16);
     const above = Math.max(64, rect.top - 16);
     const upward = below < 180 && above > below;
     const available = upward ? above : below;
     panel.style.width = "max-content";
-    panel.style.minWidth = `${Math.min(Math.max(rect.width, items.some(item => item.hint) ? 232 : 160), maxWidth)}px`;
+    panel.style.minWidth = `${Math.min(Math.max(triggerWidth, items.some(item => item.hint) ? 232 : 160), maxWidth)}px`;
     panel.style.maxWidth = `${maxWidth}px`;
     panel.style.left = `${Math.max(12, Math.min(rect.left, viewportWidth - maxWidth - 12))}px`;
-    list.style.maxHeight = `${Math.max(56, Math.min(248, available - 14))}px`;
+    list.style.maxHeight = `${Math.max(56, Math.min(config.multiple ? 340 : 248, available - 14))}px`;
     list.style.setProperty('--dropdown-max-height', list.style.maxHeight);
     panel.hidden = false;
     delete panel.dataset.closing;
@@ -120,6 +125,8 @@
   }
 
   function normalizeChoices(config, query) {
+    if (config.multiple) return [{ value: "", label: config.multiple.all, separator: true },
+      ...[...config.select.options].map(option => ({ value: option.value, label: option.textContent }))];
     const raw = config.actions ? config.actions.map(action => ({ value: action.id, label: action.textContent.trim(), action })) : config.select
       ? [...config.select.options].map(option => ({ value: option.value, label: option.textContent }))
       : (config.choices?.() || []).map(toItem);
@@ -149,7 +156,44 @@
     });
   }
 
+  // Lista de marcar: desenha de novo no lugar, sem fechar e sem perder a linha em foco.
+  function renderMultiple(config) {
+    const marked = config.multiple.selected();
+    const complete = marked.length === items.length - 1;
+    window.AppDropdowns.render(list, {
+      open: true, placement: panel.dataset.placement,
+      selectedIds: items.filter(item => item.value ? marked.includes(item.value) : complete).map(item => item.value),
+      items: items.map(item => ({ id: item.value, label: item.label, separator: item.separator })),
+      onChange: item => { highlight(items.findIndex(option => option.value === item.id)); toggle(config, item.id); },
+    });
+  }
+
+  function toggle(config, value) {
+    config.multiple.toggle(value);
+    if (active !== config) return;
+    renderMultiple(config);
+    highlight(index);
+    position(config);
+  }
+
+  function openMultiple(config) {
+    close({ animate: false });
+    active = config;
+    config.input.focus({ preventScroll: true }); // no Safari o clique não leva o foco, e o Esc depende dele
+    updateTrigger(config);
+    list.setAttribute("aria-label", config.multiple.label);
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-multiselectable", "true");
+    items = normalizeChoices(config);
+    renderMultiple(config);
+    position(config);
+    config.input.setAttribute("aria-expanded", "true");
+    highlight(items.findIndex(item => item.value && config.multiple.selected().includes(item.value)));
+  }
+
   function open(config, query = "") {
+    if (config.multiple) { openMultiple(config); return; }
+    list.removeAttribute("aria-multiselectable");
     close({ resetTypeahead: false, animate: false });
     active = config;
     config.input.dataset.open = 'true';
@@ -198,6 +242,22 @@
       if (active?.input === config.input) { close(); if (config.actions) config.input.focus({ preventScroll: true }); }
       return;
     }
+    if (config.multiple && active?.input === config.input && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        if (!event.repeat && items[index]) toggle(config, items[index].value);
+        return;
+      }
+      // Uma letra leva à próxima região que começa com ela, sem esconder as outras.
+      if (event.key.length === 1) {
+        event.preventDefault();
+        const order = items.map((_, position) => (index + 1 + position) % items.length);
+        const match = order.find(position => normalize(items[position].label).startsWith(normalize(event.key)));
+        if (match !== undefined) highlight(match);
+        return;
+      }
+    }
+    if (config.multiple && event.key.length === 1 && event.key !== " ") return;
     if (!config.freeText && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       if (active?.input !== config.input) typeaheadBuffer = "";
@@ -217,7 +277,7 @@
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      if (active?.input !== config.input) open(config);
+      if (active?.input !== config.input) { open(config); if (config.multiple) return; }
       if (items.length) highlight(index < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);
     } else if (event.key === "Home" || event.key === "End") {
       if (active?.input === config.input && items.length) {
@@ -312,6 +372,22 @@
     return { trigger, sync: () => updateTrigger(config) };
   }
 
+  // Transforma um menu já ligado em lista de marcar. Quem chama guarda a seleção e escreve o botão.
+  function multiple(select, options) {
+    const config = configs.get(select);
+    if (!config) return;
+    config.multiple = options;
+    config.input.removeAttribute("aria-valuetext");
+    updateTrigger(config);
+  }
+
+  // A página se mexeu com a lista de marcar aberta: ela acompanha o botão, ou fecha se ele saiu da tela.
+  function follow() {
+    const rect = active.input.getBoundingClientRect();
+    if (rect.width && rect.bottom > 0 && rect.top < window.innerHeight) position(active);
+    else close({ animate: false });
+  }
+
   function refresh(input) {
     const config = configs.get(input);
     if (active?.input === input) open(active, input.value);
@@ -327,12 +403,18 @@
   }
 
   document.addEventListener("pointerdown", event => {
-    if (active && event.target !== active.input && !panel.contains(event.target)) close();
+    if (!active || event.target === active.input || panel.contains(event.target)) return;
+    // Tocar no texto ou na seta do botão é tocar no botão: o clique que vem a seguir fecha.
+    if (active.multiple && active.input.contains(event.target)) return;
+    close();
   });
   list.addEventListener('keydown', event => { if (active?.actions) handleKeydown(active, event); });
-  window.addEventListener("resize", close);
-  document.addEventListener("scroll", event => { if (active && !panel.contains(event.target)) close(); }, true);
-  window.cellOptions = { attach, bindSelect, refresh, setEmptyMessage, sync: select => configs.get(select) && updateTrigger(configs.get(select)), close };
+  window.addEventListener("resize", () => { if (active?.multiple) follow(); else close(); });
+  document.addEventListener("scroll", event => {
+    if (!active || panel.contains(event.target)) return;
+    if (active.multiple) follow(); else close();
+  }, true);
+  window.cellOptions = { attach, bindSelect, multiple, refresh, setEmptyMessage, sync: select => configs.get(select) && updateTrigger(configs.get(select)), close };
 
   document.querySelectorAll("select[data-menu-select]").forEach(select => bindSelect(select, {
     trigger: select.dataset.menuTrigger ? document.getElementById(select.dataset.menuTrigger) : null,

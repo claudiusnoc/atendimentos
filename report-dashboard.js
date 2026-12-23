@@ -59,13 +59,17 @@
   function matches(row) {
     return (!criticalOnly || critical(row)) && Object.entries(filterFields).every(([id,key])=>!$(id).value || token(row[key])===token($(id).value));
   }
+  // Lista vazia por falha de leitura não é o mesmo que não haver atendimento.
+  const emptyReport = () => !document.body.dataset.regions ? 'Nenhum atendimento registrado nesta regional.'
+    : document.querySelector('.toolbar').dataset.sync === 'error' ? 'Nenhum atendimento carregado.'
+    : 'Nenhum atendimento registrado nestas regiões.';
   function visible(count) {
     const empty = $('empty-results');
     empty.hidden = count > 0;
     if (!empty.hidden && desktop.matches) {
       const term = $('search').value.trim();
       const filtered = criticalOnly || Object.keys(filterFields).some(id=>$(id).value);
-      copy.textContent = !term && !filtered ? 'Nenhum atendimento registrado nesta regional.'
+      copy.textContent = !term && !filtered ? emptyReport()
         : !term ? 'Nenhum atendimento corresponde aos filtros.'
         : `Nada encontrado para “${term}”${filtered ? ' com estes filtros' : ''}.`;
       reset.textContent = !filtered ? 'Limpar busca' : term ? 'Limpar busca e filtros' : 'Limpar filtros';

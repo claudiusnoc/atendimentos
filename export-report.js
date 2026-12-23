@@ -245,13 +245,13 @@
     opening += 1;
     const current = opening;
     loads = new Map();
-    regions = new Set([source.region]);
+    regions = new Set(source.selected);
     excluded = new Set();
     supervisors = {};
     notice = '';
     form.reset();
     dialog.showModal();
-    regionOptions.get(source.region)?.input.focus({ preventScroll: true });
+    regionOptions.get(source.selected[0])?.input.focus({ preventScroll: true });
     $('.export-body').scrollTop = 0;
     fetchRegions(source.regions);
     supervisorsReady = source.supervisors().then(names => { if (current === opening) supervisors = names; }, () => {});
